@@ -6,6 +6,8 @@
 //
 //   ./otto_bench                 # 256-frame buffers at 48 kHz, 10 s of audio per scenario
 //   ./otto_bench --seconds 30
+//   ./otto_bench --wav out       # also writes out-fm.wav / out-nuke.wav (the 6-voice scenario,
+//                                # mono 16-bit), for A/B listening between builds
 //
 // "load" is the share of one CPU core the audio thread needs. Above ~70% you will
 // start to hear dropouts on a real system.
@@ -15,6 +17,8 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
+#include <string>
 #include <numeric>
 #include <thread>
 #include <vector>
@@ -77,9 +81,13 @@ namespace {
       return mixer_;
     }
 
+    /// If set, record() also captures the left output channel here
+    std::vector<float>* capture = nullptr;
+
     /// Blocks until `n` buffers have been timed, and returns their durations in microseconds
     std::vector<double> record(std::size_t n)
     {
+      if (capture != nullptr) capture->reserve(capture->size() + n * frames);
       samples_.assign(n, 0);
       recorded_ = 0;
       to_record_ = n;
@@ -101,6 +109,7 @@ namespace {
         auto dt = std::chrono::duration<double, std::micro>(clk::now() - t0).count();
         if (auto i = recorded_.load(); i < to_record_.load()) {
           samples_[i] = dt;
+          if (capture != nullptr) capture->insert(capture->end(), out.left.begin(), out.left.end());
           recorded_ = i + 1;
         }
       }
@@ -125,13 +134,26 @@ namespace {
                 us.back(), 100.0 * mean / budget);
   }
 
+  void write_wav(const std::string& path, const std::vector<float>& samples, std::uint32_t rate)
+  {
+    std::ofstream f(path, std::ios::binary);
+    auto u32 = [&](std::uint32_t v) { f.write(reinterpret_cast<const char*>(&v), 4); };
+    auto u16 = [&](std::uint16_t v) { f.write(reinterpret_cast<const char*>(&v), 2); };
+    const auto bytes = static_cast<std::uint32_t>(samples.size() * 2);
+    f.write("RIFF", 4), u32(36 + bytes), f.write("WAVEfmt ", 8), u32(16), u16(1), u16(1), u32(rate), u32(rate * 2),
+      u16(2), u16(16), f.write("data", 4), u32(bytes);
+    for (float x : samples) u16(static_cast<std::uint16_t>(static_cast<std::int16_t>(std::clamp(x, -1.f, 1.f) * 32767)));
+  }
+
 } // namespace
 
 int main(int argc, char* argv[])
 {
   double seconds = 10;
+  std::string wav_prefix;
   for (int i = 1; i < argc; i++) {
     if (std::strcmp(argv[i], "--seconds") == 0 && i + 1 < argc) seconds = std::atof(argv[++i]);
+    if (std::strcmp(argv[i], "--wav") == 0 && i + 1 < argc) wav_prefix = argv[++i];
   }
   const auto n_buffers = static_cast<std::size_t>(seconds * BenchDriver::rate / BenchDriver::frames);
 
@@ -174,7 +196,11 @@ int main(int argc, char* argv[])
     notes({60}, true);
     report(name, "1 note", driver.record(n_buffers));
     notes({48, 55, 62, 64, 67, 71}, true); // 7 held total; all 6 voices busy
+    std::vector<float> captured;
+    if (!wav_prefix.empty()) driver.capture = &captured;
     report(name, "6 voices", driver.record(n_buffers));
+    driver.capture = nullptr;
+    if (!wav_prefix.empty()) write_wav(wav_prefix + "-" + name + ".wav", captured, BenchDriver::rate);
     notes({48, 55, 60, 62, 64, 67, 71}, false);
     // Let the release tails die out before switching engine
     driver.record(BenchDriver::rate * 6 / BenchDriver::frames);
