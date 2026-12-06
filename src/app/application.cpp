@@ -213,6 +213,20 @@ namespace otto {
     if (args.get<bool>("--write-config")) {
       confman.write_to_file();
     }
+
+    // Orderly teardown. State commits queue lambdas on the other threads that point into each state's provider,
+    // and a provider is freed together with the last engine using it. So stop input, audio and drawing first,
+    // then let every thread run what is still queued, and only then let the engines go out of scope.
+    // Without this, OTTO crashed on exit with heap corruption (seen with AddressSanitizer).
+    stop_input.run_now();
+    stop_graphics.run_now();
+    stop_audio.run_now();
+    stop_midi.run_now();
+    for (int i = 0; i < 2; i++) {
+      audio.executor().sync();
+      logic_thread.executor().sync();
+      graphics.executor().sync();
+    }
     return 0;
   }
 
