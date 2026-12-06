@@ -72,8 +72,10 @@ Mouse: click buttons; scroll wheel over an encoder turns it.
 
 ## 2. Raspberry Pi 2B (32-bit Raspberry Pi OS Bookworm)
 
-Status: cross-compiles and the binary's libraries all resolve on the Pi. Not yet run on the
-hardware: the test Pi was browning out (see "Power" below).
+Status (2026-12-06): **runs on the Pi 2B and plays through the JustBoom with 0 underruns** at a
+256-frame buffer (48 kHz), headless, with MIDI chords as input. The audio thread used about 25% of one
+core. Known gaps: the audio thread doesn't get realtime priority yet, and the main thread busy-waits
+at about 30% of a core (both are being worked on in the optimization branches).
 
 Our board is a **Pi 2 Model B v1.1** (revision a21041, Cortex-A7, 32-bit only), running
 Raspberry Pi OS 12 (Bookworm) armhf. Building Skia on the Pi itself (921 MB RAM) isn't practical,
@@ -105,13 +107,16 @@ scp build-armhf/otto-armhf pi:otto-pi2/otto
 # on the Pi:
 cd ~/otto-pi2
 OTTO_FBDEV=none ./otto            # first run: prints "Available audio devices"
-./otto -o '/AudioDriver/output_device="<JustBoom device name from that list>"'
+./otto -o '/AudioDriver/output_device="hw:snd_rpi_justboom_dac,0"'
 ```
 - `pi2` board: RtAudio (JACK if a server is running, else ALSA) + the `fbdev` UI part, which renders
   with Skia's CPU rasterizer and copies to `/dev/fb1` (`OTTO_FBDEV` to change it, `none` for headless;
   `OTTO_FPS`, default 30). No X11, no GL.
 - No buttons yet (the Pico comes in milestone 4). Play notes over MIDI: OTTO opens an ALSA sequencer
   port, `aplaymidi -l` lists it, and `aplaymidi -p '<port>' file.mid` plays a file into it.
+- **You must set the output device**: by default OTTO picks `hw:0,0` (HDMI), which aborts without a
+  display ("pcm device (hw:0,0) won't open for output"). The HDMI entry also logs a harmless
+  "format not supported" error while devices are listed.
 - The JustBoom is detected automatically from its HAT EEPROM (ALSA card `snd_rpi_justboom_dac`);
   no `dtoverlay` line needed.
 
