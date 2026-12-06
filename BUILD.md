@@ -107,5 +107,5 @@ would drive the backlight transistor and fight the DAC's bit clock.)
 - Mounting holes: 4x Ø2.8 (M2.5) at (3.5, 3.5), (61.5, 3.5), (3.5, 52.5), (61.5, 52.5); the standard HAT 58 x 49 pattern.
 - LCD active area: 45.12 x 33.84 (landscape), from x 10.71 to 55.83 and y 10.26 to 44.10; centre (33.27, 27.18).
 - LCD module outline incl. FPC tail: x 7.75 to 62.95, y 7.13 to 47.23 (the tail is under the glass, so treat the glass as roughly this box).
-- Tact switches (unused) sit at y = 3.4 along the bottom edge, x = 13.97 / 26.67 / 39.37 / 52.20. Their 6 x 6 mm bodies stick up about 4–5 mm. Either leave clearance or desolder them for a flush panel.
+- Tact switches (unused) sit at y = 3.4 along the bottom edge, x = 13.97 / 26.67 / 39.37 / 52.20. Their bodies are 6 x 6 mm (Panasonic EVQ-Q2; measure the height). Either leave clearance or desolder them for a flush panel.
 - **Not in the CAD:** glass height above the PCB and the thickness of the white foam frame. Measure with calipers.
