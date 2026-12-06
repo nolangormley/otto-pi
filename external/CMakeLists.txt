@@ -168,7 +168,7 @@ else()
   skia_use_x11=false \
   skia_use_xps=false \
   skia_use_zlib=true \
-  extra_cflags=[\"-Wno-unknown-warning-option\",\"-Wno-uninitialized\"] \
+  extra_cflags=[\"-Wno-unknown-warning-option\",\"-Wno-uninitialized\",\"-U_FORTIFY_SOURCE\",\"-D_FORTIFY_SOURCE=0\"] \
   extra_cflags_cc=[\"-frtti\",\"-Wno-invalid-offsetof\"] \
   extra_ldflags=[] \
 ")
