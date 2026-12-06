@@ -60,6 +60,13 @@ namespace otto::engines::nuke {
     void set_pitch_freqs_sync(const float, const float) noexcept;
     void set_filter_freq(const float) noexcept;
 
+    /// The amplitude envelope has finished, so the voice outputs silence.
+    /// VoiceManager skips silent voices.
+    [[nodiscard]] bool is_silent() const noexcept
+    {
+      return env_.done();
+    }
+
     void on_state_change(const State& s) noexcept
     {
       // Mode
