@@ -2,7 +2,14 @@
 
 #include <RtAudio.h>
 
+#include <algorithm>
 #include <atomic>
+#include <cerrno>
+#include <cstring>
+
+#include <pthread.h>
+#include <sched.h>
+#include <sys/mman.h>
 #include <thread>
 
 #include "lib/util/dynamic.hpp"
@@ -19,8 +26,11 @@ namespace otto::drivers {
     std::string output_device;
     unsigned buffer_size = 256;
     unsigned sample_rate = 48000;
+    /// SCHED_FIFO priority of the audio thread (1-99). Needs rtprio permission,
+    /// see scripts/pi/otto-audio-limits.conf. 0 disables real-time scheduling.
+    int realtime_priority = 70;
 
-    DECL_VISIT(input_device, output_device, buffer_size, sample_rate)
+    DECL_VISIT(input_device, output_device, buffer_size, sample_rate, realtime_priority)
   };
 
   struct RtAudioDriver final : IAudioDriver {
@@ -56,6 +66,8 @@ namespace otto::drivers {
     float software_volume_ = 1.f;
     /// Over/underruns counted in the audio callback, reported by xrun_reporter_
     std::atomic<unsigned> xruns_ = 0;
+    /// Result of trying to make the audio thread real-time, reported by xrun_reporter_
+    std::atomic<int> rt_status_ = -1;
     std::jthread xrun_reporter_;
     friend struct RtAudioSoftwareMixer;
   };
@@ -88,6 +100,11 @@ namespace otto::drivers {
 
   RtAudioDriver::RtAudioDriver(const RtAudioConfig& conf) : conf(conf)
   {
+    // Keep all memory resident so the audio thread never waits on a page fault.
+    // Needs a memlock limit (see scripts/pi/otto-audio-limits.conf); harmless if it fails.
+    if (conf.realtime_priority > 0 && mlockall(MCL_CURRENT | MCL_FUTURE) != 0) {
+      LOGW("mlockall failed ({}): audio may glitch under memory pressure", std::strerror(errno));
+    }
     i_params.nChannels = 2;
     i_params.deviceId = adac.getDefaultInputDevice();
     o_params.nChannels = 2;
@@ -140,8 +157,18 @@ namespace otto::drivers {
     // which must not happen on the audio thread.
     xrun_reporter_ = std::jthread([this](const std::stop_token& st) {
       unsigned reported = 0;
+      bool rt_reported = false;
       while (!st.stop_requested()) {
         std::this_thread::sleep_for(std::chrono::seconds(1));
+        if (int rt = rt_status_.load(); !rt_reported && rt >= 0) {
+          rt_reported = true;
+          if (rt == 0)
+            LOGI("Audio thread is running with real-time priority {}", this->conf.realtime_priority);
+          else if (this->conf.realtime_priority > 0)
+            LOGW("Audio thread could NOT get real-time priority ({}). Expect occasional dropouts. "
+                 "Add your user to the 'audio' group and install scripts/pi/otto-audio-limits.conf",
+                 std::strerror(rt));
+        }
         if (unsigned n = xruns_.load(std::memory_order_relaxed); n != reported) {
           LOGW("Audio over/underruns: {} in the last second ({} total)", n - reported, n);
           reported = n;
@@ -170,7 +197,8 @@ namespace otto::drivers {
   void RtAudioDriver::init_audio()
   {
     RtAudio::StreamOptions opts;
-    opts.flags = RTAUDIO_SCHEDULE_REALTIME;
+    opts.flags = conf.realtime_priority > 0 ? RTAUDIO_SCHEDULE_REALTIME : 0;
+    opts.priority = conf.realtime_priority;
     opts.numberOfBuffers = 1;
     opts.streamName = "OTTO";
     unsigned samplerate = conf.sample_rate;
@@ -189,6 +217,19 @@ namespace otto::drivers {
   int RtAudioDriver::rtaudio_cb(float* out, float* in, int nframes, double time, RtAudioStreamStatus status) noexcept
   {
     if (status != 0) xruns_.fetch_add(1, std::memory_order_relaxed);
+    if (rt_status_.load(std::memory_order_relaxed) < 0) [[unlikely]] {
+      // RtAudio asks for SCHED_RR but silently falls back to normal scheduling when that
+      // fails. Check, and try SCHED_FIFO ourselves. Reported from xrun_reporter_.
+      int policy = sched_getscheduler(0);
+      int res = 0;
+      if (conf.realtime_priority <= 0) {
+        res = EPERM;
+      } else if (policy != SCHED_FIFO && policy != SCHED_RR) {
+        sched_param param{.sched_priority = std::clamp(conf.realtime_priority, 1, 99)};
+        res = pthread_setschedparam(pthread_self(), SCHED_FIFO, &param);
+      }
+      rt_status_.store(res, std::memory_order_relaxed);
+    }
     auto input_buf = util::stereo_audio_buffer(
       util::audio_buffer(std::span(buffers.data() + 0 * buffer_size_, buffer_size_), nullptr),
       util::audio_buffer(std::span(buffers.data() + 1 * buffer_size_, buffer_size_), nullptr));
