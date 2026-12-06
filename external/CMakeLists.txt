@@ -172,6 +172,14 @@ else()
   extra_cflags_cc=[\"-frtti\",\"-Wno-invalid-offsetof\"] \
   extra_ldflags=[] \
 ")
+    if (CMAKE_CROSSCOMPILING AND CMAKE_SYSTEM_PROCESSOR MATCHES "^arm")
+      # Selects skia's ARMv7/NEON code paths and flags instead of the host's
+      string(APPEND skia_ARGS " target_cpu=\"arm\" ")
+    endif()
+    if (CMAKE_CROSSCOMPILING)
+      # gn probes the compiler (is_clang.py); point it at the cross compilers
+      string(APPEND skia_ARGS " cc=\"${CMAKE_C_COMPILER}\" cxx=\"${CMAKE_CXX_COMPILER}\" ")
+    endif()
     if (OTTO_ENABLE_ASAN)
       # This makes sure rtti is not disabled for skia
       #string(APPEND skia_ARGS " sanitize=\"ASAN\" ")
