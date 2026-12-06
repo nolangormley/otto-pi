@@ -71,3 +71,41 @@ Mouse: click buttons; scroll wheel over an encoder turns it.
 - No tests were built (`OTTO_BUILD_TESTS=OFF`).
 
 ## 2. Raspberry Pi 2B: TODO (milestone 2)
+
+## 3. Screen: Adafruit 2.2" PiTFT HAT (product 2315, rev B), hand-wired
+
+The PiTFT is **not stacked** on the header (the JustBoom DAC HAT is). It is wired with 7 jumpers.
+Source of truth: Adafruit's EAGLE files, https://github.com/adafruit/Adafruit-PiTFT-2.2-Inch-HAT-PCB
+(`Adafruit 2.2in TFT HAT rev B.brd`). Pin numbers below are the 40-pin header pins, which the PiTFT
+mirrors 1:1 on its own 2x20 footprint.
+
+| PiTFT signal | Pi header pin | Notes |
+|---|---|---|
+| 5V | 2 or 4 | **Required**: feeds the LCD backlight LEDs |
+| 3V3 | 1 or 17 | LCD logic, reset supervisor, backlight pull-up |
+| GND | 6 (any GND) | |
+| SPI MOSI | 19 (GPIO 10) | |
+| SPI SCLK | 23 (GPIO 11) | |
+| SPI CE0 | 24 (GPIO 8) | |
+| TFT DC | 22 (GPIO 25) | data/command select |
+
+Not wired:
+- **MISO (pin 21 / GPIO 9)**: the Pi only writes to the panel.
+- **Reset**: generated on the PiTFT by its own supervisor chip (IC1). No Pi pin.
+- **Buttons** (GPIO 17/22/23/27): unused; input comes from the Pico.
+- **ID EEPROM** (pins 27/28, GPIO 0/1): left off, so it can't clash with the JustBoom's EEPROM.
+- **GPIO 18** (pin 12): the JustBoom uses it as I2S BCLK.
+
+**Backlight jumper:** cut the `BACKLITE` solder jumper (SJ2, marked `#18` on the back). The
+schematic already has a 1 kΩ pull-up (R10) from the transistor base to 3V3, so once the jumper is cut
+the backlight is simply **always on**. No extra wire to 3V3 is needed. (With the jumper intact, GPIO18
+would drive the backlight transistor and fight the DAC's bit clock.)
+
+### Mechanical (from the rev B .brd, mm, origin = bottom-left with the header at the top and the
+### 4 buttons along the bottom, viewed from the screen side)
+- Board: 65.0 x 56.5, 3 mm corner radius.
+- Mounting holes: 4x Ø2.8 (M2.5) at (3.5, 3.5), (61.5, 3.5), (3.5, 52.5), (61.5, 52.5); the standard HAT 58 x 49 pattern.
+- LCD active area: 45.12 x 33.84 (landscape), from x 10.71 to 55.83 and y 10.26 to 44.10; centre (33.27, 27.18).
+- LCD module outline incl. FPC tail: x 7.75 to 62.95, y 7.13 to 47.23 (the tail is under the glass, so treat the glass as roughly this box).
+- Tact switches (unused) sit at y = 3.4 along the bottom edge, x = 13.97 / 26.67 / 39.37 / 52.20. Their 6 x 6 mm bodies stick up about 4–5 mm. Either leave clearance or desolder them for a flush panel.
+- **Not in the CAD:** glass height above the PCB and the thickness of the white foam frame. Measure with calipers.
