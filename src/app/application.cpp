@@ -190,6 +190,7 @@ namespace otto {
       stdr::copy(util::zip(res, res), data.output.begin());
     });
     auto stop_input = controller.set_input_handler(layers);
+    if (dev_console) dev_console->set_input_handler(&layers);
 
     auto stop_graphics = graphics.show([&](skia::Canvas& ctx) {
       ledman.process(layers);
@@ -204,6 +205,7 @@ namespace otto {
     LOGI("Init done!");
     rt.wait_for_stop();
     LOGI("Shutting down");
+    if (dev_console) dev_console->set_input_handler(nullptr);
 
     stateman.write_to_file();
 
