@@ -17,6 +17,7 @@ otto_option(ENABLE_ASAN "Enable the adress sanitizer on development builds" OFF)
 otto_option(ENABLE_UBSAN "Enable the undefined behaviour sanitizer on development builds" OFF)
 otto_option(ENABLE_TSAN "Enable the thread sanitizer on development builds" OFF)
 otto_option(ENABLE_LTO "Enable link time optimization on release builds. Only works on clang" OFF)
+otto_option(SKIA_GPU "Build skia with its OpenGL backend (needed by the desktop GLFW UI; boards using CPU rendering can turn it off)" ON)
 otto_option(TWEAKS_ENABLED "Enable runtime-tweakable parameters useful for development" OFF)
 
 include(cmake/CPM.cmake)
