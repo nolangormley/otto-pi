@@ -2,6 +2,9 @@
 
 #include <RtAudio.h>
 
+#include <atomic>
+#include <thread>
+
 #include "lib/util/dynamic.hpp"
 
 #include "app/services/config.hpp"
@@ -10,6 +13,8 @@ namespace otto::drivers {
 
   struct RtAudioConfig : Config<RtAudioConfig> {
     static constexpr util::string_ref name = "AudioDriver";
+    /// Name of the input device. Set to "none" to open the output only
+    /// (e.g. a DAC-only HAT like the JustBoom DAC, which has no inputs).
     std::string input_device;
     std::string output_device;
     unsigned buffer_size = 256;
@@ -49,6 +54,9 @@ namespace otto::drivers {
     RtAudio::StreamParameters o_params;
     std::unique_ptr<IAudioMixer> mixer_;
     float software_volume_ = 1.f;
+    /// Over/underruns counted in the audio callback, reported by xrun_reporter_
+    std::atomic<unsigned> xruns_ = 0;
+    std::jthread xrun_reporter_;
     friend struct RtAudioSoftwareMixer;
   };
 
@@ -111,9 +119,35 @@ namespace otto::drivers {
     LOGI("Current output device: '{}'", odev.name);
     if (idev.inputChannels == 1) LOGW("Input device is mono");
     if (idev.inputChannels == 0) LOGW("Invalid or no input device selected. Continuing without audio input");
-    i_params.nChannels = idev.inputChannels;
+    // The callback deinterleaves at most 2 input channels
+    i_params.nChannels = std::min(2u, idev.inputChannels);
+    if (conf.input_device == "none") {
+      LOGI("Audio input disabled in config");
+      i_params.nChannels = 0;
+    }
 
-    init_audio();
+    try {
+      init_audio();
+    } catch (RtAudioError& e) {
+      if (i_params.nChannels == 0) throw;
+      LOGW("Could not open duplex audio stream ({}). Retrying output only", e.getMessage());
+      if (adac.isStreamOpen()) adac.closeStream();
+      i_params.nChannels = 0;
+      init_audio();
+    }
+
+    // Report xruns from a normal thread: logging can allocate and block,
+    // which must not happen on the audio thread.
+    xrun_reporter_ = std::jthread([this](const std::stop_token& st) {
+      unsigned reported = 0;
+      while (!st.stop_requested()) {
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+        if (unsigned n = xruns_.load(std::memory_order_relaxed); n != reported) {
+          LOGW("Audio over/underruns: {} in the last second ({} total)", n - reported, n);
+          reported = n;
+        }
+      }
+    });
     try {
       mixer_ = IAudioMixer::make_default(*this);
     } catch (std::exception& e) {
@@ -140,8 +174,9 @@ namespace otto::drivers {
     opts.numberOfBuffers = 1;
     opts.streamName = "OTTO";
     unsigned samplerate = conf.sample_rate;
+    // RtAudio rejects input parameters with 0 channels, so pass nullptr for output-only
     adac.openStream(
-      &o_params, &i_params, RTAUDIO_FLOAT32, samplerate, &buffer_size_,
+      &o_params, i_params.nChannels > 0 ? &i_params : nullptr, RTAUDIO_FLOAT32, samplerate, &buffer_size_,
       [](void* out, void* in, unsigned nframes, double time, RtAudioStreamStatus status, void* self_) {
         return static_cast<RtAudioDriver*>(self_)->rtaudio_cb(static_cast<float*>(out), static_cast<float*>(in),
                                                               static_cast<int>(nframes), time, status);
@@ -153,7 +188,7 @@ namespace otto::drivers {
 
   int RtAudioDriver::rtaudio_cb(float* out, float* in, int nframes, double time, RtAudioStreamStatus status) noexcept
   {
-    if (status != 0) LOGW("Audio Over/undrerun!");
+    if (status != 0) xruns_.fetch_add(1, std::memory_order_relaxed);
     auto input_buf = util::stereo_audio_buffer(
       util::audio_buffer(std::span(buffers.data() + 0 * buffer_size_, buffer_size_), nullptr),
       util::audio_buffer(std::span(buffers.data() + 1 * buffer_size_, buffer_size_), nullptr));
