@@ -23,7 +23,7 @@ namespace otto::drivers {
   ///
   /// Environment:
   ///  - OTTO_FBDEV: framebuffer device (default /dev/fb1). Set to "none" for headless.
-  ///  - OTTO_FPS: frame rate (default 30).
+  ///  - OTTO_FPS: frame rate (default 30 with a framebuffer, 5 when headless).
   struct FbdevGraphicsDriver final : IGraphicsDriver {
     static constexpr int width = 320;
     static constexpr int height = 240;
@@ -39,7 +39,8 @@ namespace otto::drivers {
       auto surface = SkSurface::MakeRasterN32Premul(width, height);
       auto& canvas = *surface->getCanvas();
       const char* fps_env = std::getenv("OTTO_FPS");
-      int fps = fps_env ? std::max(1, std::atoi(fps_env)) : 30;
+      // Headless still needs a slow loop: it drives UI timelines and the graphics executor.
+      int fps = fps_env ? std::max(1, std::atoi(fps_env)) : (fbmem_ != nullptr ? 30 : 5);
       auto frame_time = std::chrono::microseconds(1'000'000 / fps);
       auto next = std::chrono::steady_clock::now();
       bool keep_going = true;
