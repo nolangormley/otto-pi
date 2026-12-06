@@ -89,16 +89,27 @@ namespace otto::drivers {
     void scan()
     {
       std::error_code ec;
+      // Forget nodes that went away, so a reused eventN path gets probed again
+      std::erase_if(ignored_, [](auto& kv) { return !std::filesystem::exists(kv.first); });
+      std::erase_if(open_failures_, [](auto& kv) { return !std::filesystem::exists(kv.first); });
       for (auto& entry : std::filesystem::directory_iterator("/dev/input", ec)) {
         auto path = entry.path().string();
         if (entry.path().filename().string().rfind("event", 0) != 0) continue;
         if (devices_.contains(path) || ignored_.contains(path)) continue;
         int fd = ::open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
         if (fd < 0) {
-          if (!warned_) LOGW("evdev: can't open {} ({}). Is the user in the 'input' group?", path, std::strerror(errno));
-          warned_ = true;
+          // EACCES right after hot-plug is normal: udev hands the node to the `input` group
+          // a moment later, and the next scan picks it up. Only warn if it persists.
+          int err = errno;
+          auto& fails = open_failures_[path];
+          if (++fails == 3) {
+            LOGW("evdev: can't open {} ({}). Is the user in the 'input' group?", path, std::strerror(err));
+          } else if (fails < 3) {
+            LOGD("evdev: can't open {} yet ({})", path, std::strerror(err));
+          }
           continue;
         }
+        open_failures_.erase(path);
         if (!is_keyboard(fd)) {
           ::close(fd);
           ignored_.insert({path, 0});
@@ -252,7 +263,7 @@ namespace otto::drivers {
     std::jthread thread_;
     std::map<std::string, int> devices_;
     std::map<std::string, int> ignored_;
-    bool warned_ = false;
+    std::map<std::string, int> open_failures_;
     bool alt_ = false;
     bool ctrl_ = false;
   };
