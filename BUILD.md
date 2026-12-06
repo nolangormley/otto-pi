@@ -70,7 +70,56 @@ Mouse: click buttons; scroll wheel over an encoder turns it.
 - Skia is always built with `is_debug=true` regardless of CMake build type (upstream setting).
 - No tests were built (`OTTO_BUILD_TESTS=OFF`).
 
-## 2. Raspberry Pi 2B: TODO (milestone 2)
+## 2. Raspberry Pi 2B (32-bit Raspberry Pi OS Bookworm)
+
+Status: cross-compiles and the binary's libraries all resolve on the Pi. Not yet run on the
+hardware: the test Pi was browning out (see "Power" below).
+
+Our board is a **Pi 2 Model B v1.1** (revision a21041, Cortex-A7, 32-bit only), running
+Raspberry Pi OS 12 (Bookworm) armhf. Building Skia on the Pi itself (921 MB RAM) isn't practical,
+and Apple Silicon Macs can't run 32-bit ARM, so we cross-compile on any x86_64 Linux box.
+
+### Cross-compile
+```sh
+# 1. Build image: Ubuntu 22.04 + GCC 12 for armhf + armhf dev libraries
+#    (22.04's glibc 2.35 is older than Bookworm's 2.36, so the binary runs on the Pi)
+#    scripts/xbuild/Dockerfile copies a ca-bundle.crt for a TLS-intercepting proxy;
+#    delete the COPY/CaInfo/Proxy lines if you don't need that.
+docker build -t otto-xbuild scripts/xbuild
+
+# 2. Configure and build the pi2 board
+docker run --rm -v "$PWD":/src -w /src otto-xbuild sh -c '
+  cmake -S . -B build-armhf -G Ninja -DOTTO_BOARD=pi2 \
+    -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/armhf-linux-gnueabihf.cmake \
+    -DCMAKE_BUILD_TYPE=Release -DOTTO_BUILD_TESTS=OFF &&
+  ninja -C build-armhf otto_exec &&
+  arm-linux-gnueabihf-strip -o build-armhf/otto-armhf build-armhf/bin/otto'
+```
+This produces a ~7 MB binary. libstdc++ is linked statically, and it needs only libasound2, libjack0,
+libx11-6, libfontconfig1, libfreetype6 and libpng16, which are all present on a stock Bookworm image.
+
+### Install and run on the Pi
+```sh
+mkdir -p ~/otto-pi2 && cp -r resources data ~/otto-pi2/   # OTTO reads ./resources and ./data
+scp build-armhf/otto-armhf pi:otto-pi2/otto
+# on the Pi:
+cd ~/otto-pi2
+OTTO_FBDEV=none ./otto            # first run: prints "Available audio devices"
+./otto -o '/AudioDriver/output_device="<JustBoom device name from that list>"'
+```
+- `pi2` board: RtAudio (JACK if a server is running, else ALSA) + the `fbdev` UI part, which renders
+  with Skia's CPU rasterizer and copies to `/dev/fb1` (`OTTO_FBDEV` to change it, `none` for headless;
+  `OTTO_FPS`, default 30). No X11, no GL.
+- No buttons yet (the Pico comes in milestone 4). Play notes over MIDI: OTTO opens an ALSA sequencer
+  port, `aplaymidi -l` lists it, and `aplaymidi -p '<port>' file.mid` plays a file into it.
+- The JustBoom is detected automatically from its HAT EEPROM (ALSA card `snd_rpi_justboom_dac`);
+  no `dtoverlay` line needed.
+
+### Power
+A Pi 2B + USB Wi-Fi dongle + DAC HAT needs a solid **5.1 V / 2.5 A micro-USB supply with an
+attached cable**. On a laptop dock's USB-C port (no PD negotiation on a Pi 2) we saw
+`vcgencmd get_throttled` = `0x50005` (under-voltage + throttling) while idle, and the Pi crashed
+under load. Check for `0x0` before testing audio. Ethernet instead of the Wi-Fi dongle also saves a lot of power.
 
 ## 3. Screen: Adafruit 2.2" PiTFT HAT (product 2315, rev B), hand-wired
 
