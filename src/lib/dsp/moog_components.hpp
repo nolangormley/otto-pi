@@ -11,31 +11,36 @@
 
 namespace otto::dsp {
   // Based on an implementation by Aaron Krajeski (Public Domain)
+  /// Nonlinear 4-pole Moog-style ladder lowpass.
+  ///
+  /// All math is single precision: the Pi's Cortex-A7 NEON unit has no double support,
+  /// and doubles here were a measurable part of Nuke's per-voice cost.
+  /// Use setCutoffRamp() to change the cutoff from control-rate code without zipper noise.
   template<class Tv = float, class Tp = float, class Td = gam::DomainObserver>
   struct MoogLadder : public Td {
     MoogLadder(Tp frq = Tp(1000), Tp res = Tp(0.2))
     {
-      onDomainChange(1);
       set(frq, res);
     }
 
-    void onDomainChange(double r)
-    {
-      // setCutoff(mFreq);
-    }
+    void onDomainChange(double r) {}
 
     Tv operator()(Tv in)
     {
+      if (ramp_ > 0) {
+        p += dp_;
+        k += dk_;
+        resonance += dres_;
+        --ramp_;
+      }
       float x = in - resonance * stage[3];
 
-      // Four cascaded one-pole filters (bilinear transform)
       stage[0] = x * p + delay[0] * p - k * stage[0];
       stage[1] = stage[0] * p + delay[1] * p - k * stage[1];
       stage[2] = stage[1] * p + delay[2] * p - k * stage[2];
       stage[3] = stage[2] * p + delay[3] * p - k * stage[3];
 
-      // Clipping band-limited sigmoid
-      stage[3] -= (stage[3] * stage[3] * stage[3]) / 6.0;
+      stage[3] -= (stage[3] * stage[3] * stage[3]) * (1.f / 6.f);
 
       delay[0] = x;
       delay[1] = stage[0];
@@ -44,57 +49,74 @@ namespace otto::dsp {
 
       return stage[3];
     }
+
     void setResonance(float r)
     {
       res = r;
-      resonance = r * (t2 + 6.0 * t1) / (t2 - 6.0 * t1);
+      const float target = r * (t2 + 6.f * t1) / (t2 - 6.f * t1);
+      if (ramp_ > 0) {
+        dres_ = (target - resonance) / float(ramp_);
+      } else {
+        resonance = target;
+      }
     }
 
+    /// Set the cutoff (Hz) immediately
     void setCutoff(float c)
     {
-      cutoff = 2.0 * c / Td::spu();
-
-      p = cutoff * (1.8 - 0.8 * cutoff);
-      k = 2.0 * gam::scl::mapSinSS(cutoff) - 1.0; // mapSinSS(x) = sin(x * pi/2)
-      t1 = (1.0 - p) * 1.386249;
-      t2 = 12.0 + t1 * t1;
-
+      ramp_ = 0;
+      calc_coeffs(c);
+      p = p_target_;
+      k = k_target_;
       setResonance(res);
     }
 
-
+    /// Glide linearly to a new cutoff (Hz) over the next `n` samples
+    void setCutoffRamp(float c, int n)
+    {
+      calc_coeffs(c);
+      const float res_target = res * (t2 + 6.f * t1) / (t2 - 6.f * t1);
+      const float inv_n = 1.f / float(n);
+      dp_ = (p_target_ - p) * inv_n;
+      dk_ = (k_target_ - k) * inv_n;
+      dres_ = (res_target - resonance) * inv_n;
+      ramp_ = n;
+    }
 
     void set(Tp frq, Tp res)
     {
+      this->res = res;
       setCutoff(frq);
-      setResonance(res);
     }
 
   private:
-    std::array<double, 5> state = {0};
-    std::array<double, 5> delay = {0};
-    Tv wc = 1;          // The angular frequency of the cutoff.
-    double g = 1;       // A derived parameter for the cutoff frequency
-    double gRes = 1;    // A similar derived parameter for resonance.
-    double gComp = 1.0; // Compensation factor.
-    double drive = 2.0; // A parameter that controls intensity of nonlinearities.
+    void calc_coeffs(float c)
+    {
+      const float cutoff = 2.f * c * float(Td::ups());
+      p_target_ = cutoff * (1.8f - 0.8f * cutoff);
+      k_target_ = 2.f * gam::scl::mapSinSS(cutoff) - 1.f; // mapSinSS(x) = sin(x * pi/2)
+      t1 = (1.f - p_target_) * 1.386249f;
+      t2 = 12.f + t1 * t1;
+    }
 
-    Tp mFreq = 1000;
-    Tp mRes;
-
-    Tp res;       // Underlying resonance value [0, 1]
-    Tp resonance; // Derived quantity
-    Tp cutoff;
-    double stage[4];
-    double p;
-    double k;
-    double t1;
-    double t2;
+    float res = 0.2f;    // Underlying resonance value [0, 1]
+    float resonance = 0; // Derived quantity
+    float stage[4] = {0, 0, 0, 0};
+    float delay[4] = {0, 0, 0, 0};
+    float p = 0;
+    float k = 0;
+    float t1 = 0;
+    float t2 = 12;
+    // Linear ramp towards the coefficients for a new cutoff
+    float p_target_ = 0;
+    float k_target_ = 0;
+    float dp_ = 0;
+    float dk_ = 0;
+    float dres_ = 0;
+    int ramp_ = 0;
   };
 
 
-  // Based on https://asp-eurasipjournals.springeropen.com/track/pdf/10.1155/2011/785103.pdf
-  // A phase-distortion implementation of the classic Moog Saw wave
   struct MoogSawOffset {
     MoogSawOffset(float frq = 440) : phaser_(gam::AccumPhase<>(frq, 0, 1)) {}
 
