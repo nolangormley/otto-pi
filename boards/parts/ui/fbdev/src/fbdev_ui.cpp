@@ -15,7 +15,6 @@
 #include "lib/logging.hpp"
 
 #include "app/drivers/graphics_driver.hpp"
-#include "app/drivers/mcu_port.hpp"
 
 namespace otto::drivers {
 
@@ -150,11 +149,4 @@ namespace otto::drivers {
     return std::make_unique<FbdevGraphicsDriver>();
   }
 
-  /// No hardware controller yet (the Pico input comes in milestone 4).
-  struct NullMCUPort final : LocalMCUPort {};
-
-  std::unique_ptr<MCUPort> MCUPort::make_default(services::ConfigManager&)
-  {
-    return std::make_unique<NullMCUPort>();
-  }
 } // namespace otto::drivers
