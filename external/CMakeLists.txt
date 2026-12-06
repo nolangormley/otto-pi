@@ -113,7 +113,7 @@ if (SKIA_FOUND)
 else()
   CPMAddPackage(
     NAME skia
-    GIT_REPOSITORY https://skia.googlesource.com/skia.git
+    GIT_REPOSITORY https://github.com/google/skia.git
     GIT_TAG 832c817bc8a9567aa379181e71e7c602d2480de8
     DOWNLOAD_ONLY YES
   )
@@ -164,6 +164,7 @@ else()
   skia_use_piex=false \
   skia_use_sfntly=false \
   skia_use_system_freetype2=true \
+  skia_use_system_libpng=true \
   skia_use_x11=false \
   skia_use_xps=false \
   skia_use_zlib=true \
@@ -176,11 +177,16 @@ else()
       #string(APPEND skia_ARGS " sanitize=\"ASAN\" ")
     endif()
 
-    message("Downloading skia third party dependencies (might take a while)...")
-    execute_process(
-      COMMAND python tools/git-sync-deps
-      WORKING_DIRECTORY "${skia_SOURCE_DIR}"  
-    )
+    # With the options above (system freetype + libpng, no expat/icu/harfbuzz/etc.)
+    # skia needs none of its third_party/externals, so skip tools/git-sync-deps,
+    # which pulls ~40 repos from *.googlesource.com. Use a system gn if available.
+    find_program(GN_EXECUTABLE NAMES gn)
+    if (GN_EXECUTABLE)
+      file(MAKE_DIRECTORY "${skia_SOURCE_DIR}/bin")
+      file(CREATE_LINK "${GN_EXECUTABLE}" "${skia_SOURCE_DIR}/bin/gn" SYMBOLIC)
+    else()
+      execute_process(COMMAND python3 bin/fetch-gn WORKING_DIRECTORY "${skia_SOURCE_DIR}")
+    endif()
     message("Generating skia gn project...")
     # Add this when we can require cmake 3.19
     # COMMAND_ERROR_IS_FATAL ANY
@@ -190,9 +196,17 @@ else()
     )
     message("Generating skia cmake project...")
     execute_process(
-      COMMAND python "${skia_SOURCE_DIR}/gn/gn_to_cmake.py" "${skia_BINARY_DIR}/out/config/project.json"
+      COMMAND python3 "${skia_SOURCE_DIR}/gn/gn_to_cmake.py" "${skia_BINARY_DIR}/out/config/project.json"
       WORKING_DIRECTORY "${skia_SOURCE_DIR}"  
     )
+    # gn >= 2023 writes "build.ninja.stamp: ..." to build.ninja.d, but skia's 2021
+    # gn_to_cmake.py assumes "build.ninja: " (13 chars). Fix the offset.
+    file(STRINGS "${skia_BINARY_DIR}/out/config/build.ninja.d" _gn_dep_head LIMIT_COUNT 1 LENGTH_MAXIMUM 19)
+    if (_gn_dep_head MATCHES "^build.ninja.stamp: ")
+      file(READ "${skia_BINARY_DIR}/out/config/CMakeLists.ext" _skia_ext)
+      string(REPLACE "\"gn_deps_string\" OFFSET 13" "\"gn_deps_string\" OFFSET 19" _skia_ext "${_skia_ext}")
+      file(WRITE "${skia_BINARY_DIR}/out/config/CMakeLists.ext" "${_skia_ext}")
+    endif()
     set(CMAKE_CXX_STANDARD 17)
     add_subdirectory("${skia_BINARY_DIR}/out/config" "${skia_BINARY_DIR}/build" EXCLUDE_FROM_ALL)
     # Remove the include directories to make sure they are added as system includes

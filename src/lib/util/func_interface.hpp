@@ -31,7 +31,8 @@ namespace otto::util {
   template<typename Interface,
            typename Ret,
            typename... Args,
-           Ret (Interface::*MemFunc)(Args...),
+           bool NoExcept,
+           Ret (Interface::*MemFunc)(Args...) noexcept(NoExcept),
            template<typename... Sig>
            typename Func>
   struct FuncInterface<MemFunc, Func> {
@@ -68,7 +69,8 @@ namespace otto::util {
   template<typename Interface,
            typename Ret,
            typename... Args,
-           Ret (Interface::*MemFunc)(Args...) const,
+           bool NoExcept,
+           Ret (Interface::*MemFunc)(Args...) const noexcept(NoExcept),
            template<typename... Sig>
            typename Func>
   struct FuncInterface<MemFunc, Func> {
