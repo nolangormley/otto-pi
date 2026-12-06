@@ -94,12 +94,14 @@ Not wired:
 - **Reset**: generated on the PiTFT by its own supervisor chip (IC1). No Pi pin.
 - **Buttons** (GPIO 17/22/23/27): unused; input comes from the Pico.
 - **ID EEPROM** (pins 27/28, GPIO 0/1): left off, so it can't clash with the JustBoom's EEPROM.
-- **GPIO 18** (pin 12): the JustBoom uses it as I2S BCLK.
+- **GPIO 18** (pin 12): leave unconnected; the JustBoom uses it as I2S BCLK.
 
-**Backlight jumper:** cut the `BACKLITE` solder jumper (SJ2, marked `#18` on the back). The
-schematic already has a 1 kΩ pull-up (R10) from the transistor base to 3V3, so once the jumper is cut
-the backlight is simply **always on**. No extra wire to 3V3 is needed. (With the jumper intact, GPIO18
-would drive the backlight transistor and fight the DAC's bit clock.)
+**Backlight:** no jumper cut and no extra wire. GPIO18 reaches the backlight transistor only through
+the `BACKLITE` jumper (SJ2), and the transistor base also has a 1 kΩ pull-up to 3V3 (R10). Since pin 12
+is not wired, the backlight is simply always on. GPIO18 stays with the JustBoom (I2S BCLK).
+
+Solder the PiTFT wires to the top of the JustBoom's unpopulated GPIO breakout, which has the same
+pinout as the Pi header. The case design (case-v2/CASE.md) uses the same 7-wire table.
 
 ### Mechanical (from the rev B .brd, mm, origin = bottom-left with the header at the top and the
 ### 4 buttons along the bottom, viewed from the screen side)
