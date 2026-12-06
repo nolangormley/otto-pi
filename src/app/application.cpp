@@ -11,6 +11,7 @@
 #include "app/engines/slots/slots.hpp"
 #include "app/engines/synths/nuke/nuke.hpp"
 #include "app/engines/synths/ottofm/ottofm.hpp"
+#include "app/engines/tape/tape.hpp"
 #include "app/layers/navigator.hpp"
 #include "app/layers/piano_key_layer.hpp"
 #include "app/services/audio.hpp"
@@ -168,6 +169,14 @@ namespace otto {
     auto master = engines::master::Master::make(ctx["master"], audio.driver().mixer());
     nav_km.bind_nav_key(Key::master, master.screen);
 
+    // Tape (4-track recorder). Lives outside the sound slots: the tape is not part of a sound.
+    auto tape = engines::tape::Tape::make(ctx["tape"], confman, static_cast<int>(audio.driver().sample_rate()),
+                                          data_dir / "tape");
+    nav_km.bind_nav_key(Key::looper, tape.screen);
+    // PLAY/RECORD work on every screen. Added after the navigator so it takes priority for its keys.
+    engines::tape::TransportLayer tape_keys(tape, nav_km);
+    layers.add_layer(tape_keys);
+
     // Drivers
     RtMidiDriver rt_midi_driver(audio.midi());
     LedManager ledman(controller.port_writer());
@@ -176,7 +185,8 @@ namespace otto {
     auto stop_midi = audio.set_midi_handler(&*midifx_eng.audio);
     auto stop_audio = audio.set_process_callback([&](Audio::CallbackData data) {
       midifx_eng.audio->process();
-      const auto res = synth.audio->process();
+      auto res = synth.audio->process();
+      tape.audio->process(res);
       stdr::copy(util::zip(res, res), data.output.begin());
     });
     auto stop_input = controller.set_input_handler(layers);

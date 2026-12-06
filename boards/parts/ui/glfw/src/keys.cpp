@@ -124,6 +124,8 @@ namespace otto::drivers {
       case Key::n6: send_key(OKey::fx2); break;
       case Key::n8: send_key(OKey::slots); break;
       case Key::p: send_key(OKey::play); break;
+      case Key::o: send_key(OKey::record); break;
+      case Key::l: send_key(OKey::looper); break;
       case Key::m: send_key(OKey::master); break;
 
       case Key::z: send_key(OKey::page_a); break;
