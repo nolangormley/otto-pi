@@ -120,6 +120,36 @@ OTTO_FBDEV=none ./otto            # first run: prints "Available audio devices"
 - The JustBoom is detected automatically from its HAT EEPROM (ALSA card `snd_rpi_justboom_dac`);
   no `dtoverlay` line needed.
 
+### Input: USB keyboard / Pico with QMK
+The `pi2` board reads any keyboard under `/dev/input` (evdev, hot-plug). The Pico runs **QMK as a
+plain USB keyboard** whose keymap sends these keycodes. They're the desktop emulator's keys, plus
+F1–F11 for buttons the emulator has no key for. The user running OTTO must be in the `input` group.
+
+| OTTO control | QMK keycode |
+|---|---|
+| Blue encoder +1 / -1 / click | `KC_Q` / `KC_A` / `LCTL(KC_Q)` |
+| Green encoder +1 / -1 / click | `KC_W` / `KC_S` / `LCTL(KC_W)` |
+| Yellow encoder +1 / -1 / click | `KC_E` / `KC_D` / `LCTL(KC_E)` |
+| Red encoder +1 / -1 / click | `KC_R` / `KC_F` / `LCTL(KC_R)` |
+| Arp, Synth, Envelope, Voices | `KC_1`, `KC_2`, `KC_3`, `KC_4` |
+| FX1, FX2, Sends, Slots | `KC_5`, `KC_6`, `KC_7`, `KC_8` |
+| Play, Master | `KC_P`, `KC_M` |
+| Page A / B / C / D | `KC_Z` / `KC_X` / `KC_C` / `KC_V` |
+| Plus / Minus | `KC_UP` / `KC_DOWN` |
+| Shift | `KC_LSFT` |
+| Sequencer, Sampler, Looper, Mixer | `KC_F1`, `KC_F2`, `KC_F3`, `KC_F4` |
+| Record, Settings, External | `KC_F5`, `KC_F6`, `KC_F7` |
+| Sigma, Omega, Twist 1, Twist 2 | `KC_F8`, `KC_F9`, `KC_F10`, `KC_F11` |
+| Seq/piano keys 0–9 | `LALT(KC_Q)` … `LALT(KC_P)` (the q–p row) |
+| Seq/piano keys 10–15 | `LALT(KC_C)`, `LALT(KC_V)`, `LALT(KC_B)`, `LALT(KC_N)`, `LALT(KC_M)`, `LALT(KC_COMM)` |
+| Channel keys 0–4 | `LALT(KC_3)`, `LALT(KC_4)`, `LALT(KC_6)`, `LALT(KC_7)`, `LALT(KC_8)` |
+| Channel keys 5–9 | `LALT(KC_S)`, `LALT(KC_D)`, `LALT(KC_G)`, `LALT(KC_H)`, `LALT(KC_J)` |
+
+Encoders: in QMK's `encoder_map`, send the +1 keycode clockwise and the -1 keycode counter-clockwise.
+Each detent is one tap. Holding a key autorepeats encoder steps, but not buttons.
+Test without hardware: `scripts/pi/fake-keyboard.c` creates a virtual uinput keyboard. Run OTTO with
+`-l debug` to log every key it maps.
+
 ### Power
 A Pi 2B + USB Wi-Fi dongle + DAC HAT needs a solid **5.1 V / 2.5 A micro-USB supply with an
 attached cable**. On a laptop dock's USB-C port (no PD negotiation on a Pi 2) we saw
