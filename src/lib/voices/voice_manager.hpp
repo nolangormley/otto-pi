@@ -336,6 +336,12 @@ namespace otto::voices {
     {
       float res = 0;
       for (Voice& v : voices_) {
+        // Voices that can tell us they are silent (released and envelope finished)
+        // are skipped entirely. Most of the time most voices are idle, so this is
+        // the difference between paying for 6 voices and paying for the notes played.
+        if constexpr (requires(const Voice& cv) { { cv.is_silent() } -> std::convertible_to<bool>; }) {
+          if (!v.is_triggered() && v.is_silent()) continue;
+        }
         v.calc_next();
         res += v(args...) * v.volume();
       }
