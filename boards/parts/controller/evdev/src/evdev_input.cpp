@@ -159,16 +159,23 @@ namespace otto::drivers {
       }
       const bool press = value == 1;
       const bool repeat = value == 2;
-      const bool release = value == 0;
+
+      // Release the key that the press mapped to. The modifiers can change between press and
+      // release: QMK drops Alt when one key of an Alt chord goes up while the others are held.
+      if (value == 0) {
+        if (auto found = held_.find(code); found != held_.end()) {
+          LOGD("evdev: key {} -> release {}", code, util::enum_name(found->second));
+          handle(KeyRelease{{found->second}});
+          held_.erase(found);
+        }
+        return;
+      }
 
       auto send_key = [&](Key k) {
         if (press) {
           LOGD("evdev: key {} -> press {}", code, util::enum_name(k));
+          held_[code] = k;
           handle(KeyPress{{k}});
-        }
-        if (release) {
-          LOGD("evdev: key {} -> release {}", code, util::enum_name(k));
-          handle(KeyRelease{{k}});
         }
       };
       auto send_encoder = [&](Encoder e, int n) {
@@ -264,6 +271,7 @@ namespace otto::drivers {
     std::map<std::string, int> devices_;
     std::map<std::string, int> ignored_;
     std::map<std::string, int> open_failures_;
+    std::map<int, Key> held_;
     bool alt_ = false;
     bool ctrl_ = false;
   };
