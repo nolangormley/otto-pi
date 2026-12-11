@@ -46,6 +46,7 @@ Mouse: click buttons; scroll wheel over an encoder turns it.
 | 1 2 3 4 | arp, synth, envelope, voices |
 | 5 6 7 8 | fx1, fx2, sends, slots |
 | m / p | master / play |
+| o / l | record / looper (tape screen, see docs/TAPE.md) |
 | z x c v | page A B C D |
 | up / down | plus / minus |
 | shift | shift |

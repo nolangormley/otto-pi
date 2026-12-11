@@ -38,6 +38,16 @@ namespace otto::drivers {
 
     void start() override;
     void stop() override;
+    /// Close the stream before the members go away: otherwise the audio thread can run one more callback into
+    /// the already freed `buffers` (heap-use-after-free, crashed OTTO on exit).
+    ~RtAudioDriver() override
+    {
+      try {
+        if (adac.isStreamRunning()) adac.stopStream();
+        if (adac.isStreamOpen()) adac.closeStream();
+      } catch (...) {
+      }
+    }
     void init_audio();
 
     void set_callback(Callback&& cb) override;

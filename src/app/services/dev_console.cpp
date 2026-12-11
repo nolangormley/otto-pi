@@ -41,7 +41,10 @@ namespace otto::services {
       linenoiseHistorySetMaxLen(64);
       linenoiseSetCompletionCallback(dev_console_completions);
       while (!st.stop_requested() && !rt.stop_requested()) {
-        util::string_ref line = linenoise("> ");
+        char* raw = linenoise("> ");
+        // EOF on stdin (e.g. commands piped in): stop reading, but keep OTTO running
+        if (raw == nullptr) break;
+        util::string_ref line = raw;
         std::cout << '\n';
         linenoiseHistoryAdd(line.c_str());
         run_command(line);
@@ -121,6 +124,36 @@ namespace otto::services {
 
     if (cmd == "stop" || cmd == "quit" || cmd == "q") {
       rt.request_stop();
+      return;
+    }
+
+    // Input events, for testing without a controller:
+    //   key <name>         press and release, e.g. `key record`, `key blue_enc_click`
+    //   press <name> / release <name>
+    //   enc <blue|green|yellow|red> <steps>
+    if (cmd == "key" || cmd == "press" || cmd == "release") {
+      auto name = arg();
+      auto key = util::enum_cast<Key>(name);
+      auto* h = input_.load();
+      if (!key || h == nullptr) {
+        fmt::print("Error: unknown key '{}' or no input handler\n", name);
+        return;
+      }
+      if (cmd != "release") h->handle(KeyPress{{{*key}}});
+      if (cmd == "key") std::this_thread::sleep_for(std::chrono::milliseconds(50));
+      if (cmd != "press") h->handle(KeyRelease{{{*key}}});
+      return;
+    }
+
+    if (cmd == "enc") {
+      auto enc = util::enum_cast<Encoder>(arg());
+      auto steps = std::strtol(std::string(arg()).c_str(), nullptr, 10);
+      auto* h = input_.load();
+      if (!enc || h == nullptr) {
+        fmt::print("Error: usage: enc <blue|green|yellow|red> <steps>\n");
+        return;
+      }
+      h->handle(EncoderEvent{{*enc, static_cast<int>(steps)}});
       return;
     }
 
