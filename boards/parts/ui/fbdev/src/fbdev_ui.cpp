@@ -1,4 +1,6 @@
+#include <array>
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <thread>
@@ -23,6 +25,8 @@ namespace otto::drivers {
   /// Environment:
   ///  - OTTO_FBDEV: framebuffer device (default /dev/fb1). Set to "none" for headless.
   ///  - OTTO_FPS: frame rate (default 30 with a framebuffer, 5 when headless).
+  ///  - OTTO_SNAPSHOT: if set, a path that the current frame is written to (binary PPM) about once a second.
+  ///    Development aid for taking screenshots on a desktop or over SSH.
   struct FbdevGraphicsDriver final : IGraphicsDriver {
     static constexpr int width = 320;
     static constexpr int height = 240;
@@ -42,6 +46,9 @@ namespace otto::drivers {
       int fps = fps_env ? std::max(1, std::atoi(fps_env)) : (fbmem_ != nullptr ? 30 : 5);
       auto frame_time = std::chrono::microseconds(1'000'000 / fps);
       auto next = std::chrono::steady_clock::now();
+      const char* snap_path = std::getenv("OTTO_SNAPSHOT");
+      int snap_every = std::max(1, fps);
+      int frame = 0;
       bool keep_going = true;
       while (keep_going) {
         canvas.clear(SK_ColorBLACK);
@@ -50,6 +57,7 @@ namespace otto::drivers {
           SkPixmap pm;
           if (surface->peekPixels(&pm)) blit(pm);
         }
+        if (snap_path != nullptr && ++frame % snap_every == 0) snapshot(*surface, snap_path);
         next += frame_time;
         auto now = std::chrono::steady_clock::now();
         if (next > now) {
@@ -61,6 +69,30 @@ namespace otto::drivers {
     }
 
   private:
+    /// Write the frame as a binary PPM (no encoder dependency in our Skia build).
+    static void snapshot(SkSurface& surface, const char* path)
+    {
+      SkPixmap pm;
+      if (!surface.peekPixels(&pm)) return;
+      const bool bgra = pm.colorType() == kBGRA_8888_SkColorType;
+      std::string tmp = std::string(path) + ".tmp";
+      std::FILE* f = std::fopen(tmp.c_str(), "wb");
+      if (f == nullptr) return;
+      std::fprintf(f, "P6\n%d %d\n255\n", width, height);
+      std::array<std::uint8_t, width * 3> row{};
+      for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width; x++) {
+          auto px = *pm.addr32(x, y);
+          row[x * 3 + 0] = bgra ? (px >> 16) & 0xff : px & 0xff;
+          row[x * 3 + 1] = (px >> 8) & 0xff;
+          row[x * 3 + 2] = bgra ? px & 0xff : (px >> 16) & 0xff;
+        }
+        std::fwrite(row.data(), 1, row.size(), f);
+      }
+      std::fclose(f);
+      std::rename(tmp.c_str(), path);
+    }
+
     void open_fb()
     {
       const char* dev = std::getenv("OTTO_FBDEV");

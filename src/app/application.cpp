@@ -12,6 +12,7 @@
 #include "app/engines/synths/nuke/nuke.hpp"
 #include "app/engines/synths/ottofm/ottofm.hpp"
 #include "app/engines/tape/tape.hpp"
+#include "app/layers/key_encoder_layer.hpp"
 #include "app/layers/navigator.hpp"
 #include "app/layers/piano_key_layer.hpp"
 #include "app/services/audio.hpp"
@@ -176,6 +177,9 @@ namespace otto {
     // PLAY/RECORD work on every screen. Added after the navigator so it takes priority for its keys.
     engines::tape::TransportLayer tape_keys(tape, nav_km);
     layers.add_layer(tape_keys);
+    // No encoders fitted yet: PLUS / MINUS turn the selected encoder. Topmost layer, so it sees those keys first.
+    KeyEncoderLayer key_encoders(confman, nav_km, layers, tape_keys, piano);
+    layers.add_layer(key_encoders);
 
     // Drivers
     RtMidiDriver rt_midi_driver(audio.midi());
@@ -193,6 +197,7 @@ namespace otto {
     if (dev_console) dev_console->set_input_handler(&layers);
 
     auto stop_graphics = graphics.show([&](skia::Canvas& ctx) {
+      key_encoders.tick();
       ledman.process(layers);
       ctx.save();
       nav_km.nav().draw(ctx);
@@ -200,6 +205,10 @@ namespace otto {
     });
 
     stateman.read_from_file();
+    // Start on the synth screen when no screen was saved, instead of a blank display
+    GraphicsDomain::static_executor().execute([&] {
+      if (nav_km.nav().current_screen() == nullptr) nav_km.nav().navigate_to(synth.main_screen);
+    });
 
     // Run
     LOGI("Init done!");
