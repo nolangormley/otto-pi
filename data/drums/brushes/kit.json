@@ -1,0 +1,223 @@
+{
+  "name": "BRUSHES",
+  "license": "CC0-1.0",
+  "source": "Karoryfer Samples, Big Rusty Drums (https://github.com/sfzinstruments/karoryfer.big-rusty-drums), mixed down by scripts/drums/make_acoustic.py",
+  "pads": [
+    {
+      "name": "KICK",
+      "layers": [
+        [
+          "kick_v1_1.wav",
+          "kick_v1_2.wav"
+        ],
+        [
+          "kick_v2_1.wav",
+          "kick_v2_2.wav"
+        ],
+        [
+          "kick_v3_1.wav",
+          "kick_v3_2.wav"
+        ]
+      ],
+      "choke": 0
+    },
+    {
+      "name": "STICK",
+      "layers": [
+        [
+          "stick_v1_1.wav",
+          "stick_v1_2.wav"
+        ],
+        [
+          "stick_v2_1.wav",
+          "stick_v2_2.wav"
+        ],
+        [
+          "stick_v3_1.wav",
+          "stick_v3_2.wav"
+        ]
+      ],
+      "choke": 0
+    },
+    {
+      "name": "SNARE",
+      "layers": [
+        [
+          "snare_v1_1.wav",
+          "snare_v1_2.wav"
+        ],
+        [
+          "snare_v2_1.wav",
+          "snare_v2_2.wav"
+        ],
+        [
+          "snare_v3_1.wav",
+          "snare_v3_2.wav"
+        ]
+      ],
+      "choke": 0
+    },
+    {
+      "name": "MALLET",
+      "layers": [
+        [
+          "mallet_v1_1.wav",
+          "mallet_v1_2.wav"
+        ],
+        [
+          "mallet_v2_1.wav",
+          "mallet_v2_2.wav"
+        ],
+        [
+          "mallet_v3_1.wav",
+          "mallet_v3_2.wav"
+        ]
+      ],
+      "choke": 0
+    },
+    {
+      "name": "RIDE",
+      "layers": [
+        [
+          "ride_v1_1.wav",
+          "ride_v1_2.wav"
+        ],
+        [
+          "ride_v2_1.wav",
+          "ride_v2_2.wav"
+        ],
+        [
+          "ride_v3_1.wav",
+          "ride_v3_2.wav"
+        ]
+      ],
+      "choke": 0
+    },
+    {
+      "name": "FLOOR",
+      "layers": [
+        [
+          "floor_v1_1.wav",
+          "floor_v1_2.wav"
+        ],
+        [
+          "floor_v2_1.wav",
+          "floor_v2_2.wav"
+        ],
+        [
+          "floor_v3_1.wav",
+          "floor_v3_2.wav"
+        ]
+      ],
+      "choke": 0
+    },
+    {
+      "name": "CL HAT",
+      "layers": [
+        [
+          "cl_hat_v1_1.wav",
+          "cl_hat_v1_2.wav"
+        ],
+        [
+          "cl_hat_v2_1.wav",
+          "cl_hat_v2_2.wav"
+        ],
+        [
+          "cl_hat_v3_1.wav",
+          "cl_hat_v3_2.wav"
+        ]
+      ],
+      "choke": 1
+    },
+    {
+      "name": "LO TOM",
+      "layers": [
+        [
+          "lo_tom_v1_1.wav",
+          "lo_tom_v1_2.wav"
+        ],
+        [
+          "lo_tom_v2_1.wav",
+          "lo_tom_v2_2.wav"
+        ],
+        [
+          "lo_tom_v3_1.wav",
+          "lo_tom_v3_2.wav"
+        ]
+      ],
+      "choke": 0
+    },
+    {
+      "name": "PEDAL",
+      "layers": [
+        [
+          "pedal_v1_1.wav",
+          "pedal_v1_2.wav"
+        ],
+        [
+          "pedal_v2_1.wav",
+          "pedal_v2_2.wav"
+        ],
+        [
+          "pedal_v3_1.wav",
+          "pedal_v3_2.wav"
+        ]
+      ],
+      "choke": 1
+    },
+    {
+      "name": "HI TOM",
+      "layers": [
+        [
+          "hi_tom_v1_1.wav",
+          "hi_tom_v1_2.wav"
+        ],
+        [
+          "hi_tom_v2_1.wav",
+          "hi_tom_v2_2.wav"
+        ],
+        [
+          "hi_tom_v3_1.wav",
+          "hi_tom_v3_2.wav"
+        ]
+      ],
+      "choke": 0
+    },
+    {
+      "name": "OP HAT",
+      "layers": [
+        [
+          "op_hat_v1_1.wav",
+          "op_hat_v1_2.wav"
+        ],
+        [
+          "op_hat_v2_1.wav",
+          "op_hat_v2_2.wav"
+        ],
+        [
+          "op_hat_v3_1.wav",
+          "op_hat_v3_2.wav"
+        ]
+      ],
+      "choke": 1
+    },
+    {
+      "name": "CRASH",
+      "layers": [
+        [
+          "crash_v1_1.wav",
+          "crash_v1_2.wav"
+        ],
+        [
+          "crash_v2_1.wav",
+          "crash_v2_2.wav"
+        ],
+        [
+          "crash_v3_1.wav",
+          "crash_v3_2.wav"
+        ]
+      ],
+      "choke": 0
+    }
+  ]
+}
