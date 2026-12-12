@@ -73,7 +73,8 @@ namespace otto::drivers {
     RtAudio::StreamParameters i_params;
     RtAudio::StreamParameters o_params;
     std::unique_ptr<IAudioMixer> mixer_;
-    float software_volume_ = 1.f;
+    /// Written by the master engine, read by the audio callback
+    std::atomic<float> software_volume_ = 1.f;
     /// Over/underruns counted in the audio callback, reported by xrun_reporter_
     std::atomic<unsigned> xruns_ = 0;
     /// Result of trying to make the audio thread real-time, reported by xrun_reporter_
@@ -92,11 +93,11 @@ namespace otto::drivers {
 
     void set_volume(float v) override
     {
-      driver_.software_volume_ = v;
+      driver_.software_volume_.store(v, std::memory_order_relaxed);
     }
     [[nodiscard]] float get_volume() const override
     {
-      return driver_.software_volume_;
+      return driver_.software_volume_.load(std::memory_order_relaxed);
     }
 
   private:
@@ -264,10 +265,11 @@ namespace otto::drivers {
     }
     OTTO_ASSERT(callback != nullptr);
     callback(cbd);
-    // Interleave audio
+    // Interleave audio and apply the master volume
+    const float volume = software_volume_.load(std::memory_order_relaxed);
     for (int i = 0; i < nframes; i++) {
-      out[i * 2] = cbd.output.left[i];
-      out[i * 2 + 1] = cbd.output.right[i];
+      out[i * 2] = cbd.output.left[i] * volume;
+      out[i * 2 + 1] = cbd.output.right[i] * volume;
     }
     return 0;
   }
