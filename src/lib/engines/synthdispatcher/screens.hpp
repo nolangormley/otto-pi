@@ -142,6 +142,23 @@ namespace otto {
 
   // Handlers //
 
+  /// Stands in for the engine's handler while engines are being switched (the dispatcher state has no
+  /// screens then). Without it, a key or encoder event during the switch dereferenced a null handler.
+  inline IInputLayer& or_null_layer(IInputLayer* layer) noexcept
+  {
+    struct NullLayer final : IInputLayer {
+      void handle(KeyPress) noexcept override {}
+      void handle(KeyRelease) noexcept override {}
+      void handle(EncoderEvent) noexcept override {}
+      [[nodiscard]] KeySet key_mask() const noexcept override
+      {
+        return {};
+      }
+    };
+    static NullLayer null_layer;
+    return layer != nullptr ? *layer : null_layer;
+  }
+
   struct DispatcherMainHandler final : LogicDomain,
                                        itc::Consumer<SynthDispatcherState>,
                                        EventHandlerProxy<DispatcherMainHandler, KeyPress, KeyRelease, EncoderEvent>,
@@ -152,7 +169,7 @@ namespace otto {
 
     IInputLayer& proxy_target() const
     {
-      return *state().main_screen.input;
+      return or_null_layer(state().main_screen.input);
     }
     KeySet key_mask() const noexcept override
     {
@@ -170,7 +187,7 @@ namespace otto {
 
     IInputLayer& proxy_target() const
     {
-      return *state().mod_screen.input;
+      return or_null_layer(state().mod_screen.input);
     }
     KeySet key_mask() const noexcept override
     {
@@ -188,7 +205,7 @@ namespace otto {
 
     IInputLayer& proxy_target() const
     {
-      return *state().voices_screen.input;
+      return or_null_layer(state().voices_screen.input);
     }
     KeySet key_mask() const noexcept override
     {
