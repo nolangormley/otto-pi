@@ -1,6 +1,7 @@
 #include <fmt/format.h>
 
 #include "lib/skia/skia.hpp"
+#include "lib/graphics/ui.hpp"
 
 #include "app/input.hpp"
 #include "app/services/graphics.hpp"
@@ -10,8 +11,7 @@
 namespace otto::engines::tape {
 
   namespace {
-    constexpr std::array<skia::Color, num_tracks> track_colors = {colors::blue, colors::green, colors::yellow,
-                                                                  colors::red};
+    constexpr std::array<skia::Color, num_tracks> track_colors = ui::col::enc;
 
     Encoder encoder_of(Key k)
     {
@@ -102,42 +102,46 @@ namespace otto::engines::tape {
         meters_[t] = std::max(as.peaks[t], meters_[t] * 0.85f);
       }
 
-      // Header: transport, time, modes
+      // Header, then transport + big time
       const bool recording = as.transport == Transport::recording;
       std::string_view label = "STOP";
-      skia::Color label_color = colors::grey50;
+      skia::Color label_color = ui::col::dim;
       if (as.wind > 0) {
-        label = ">>";
-        label_color = colors::white;
+        label = "FF";
+        label_color = ui::col::text;
       } else if (as.wind < 0) {
-        label = "<<";
-        label_color = colors::white;
+        label = "REW";
+        label_color = ui::col::text;
       } else if (recording) {
         label = "REC";
-        label_color = colors::red;
+        label_color = ui::col::red;
       } else if (as.transport == Transport::playing) {
         label = "PLAY";
-        label_color = colors::green;
+        label_color = ui::col::green;
       }
-      skia::place_text(ctx, label, fonts::black(22), label_color, skia::Point{10, 8});
-      skia::place_text(ctx, format_time(as.position, as.sample_rate), fonts::medium(26), colors::white,
-                       skia::Point{160, 6}, anchors::top_center);
-      skia::place_text(ctx, "LOOP", fonts::black(13), as.loop_on ? colors::green : colors::grey50,
-                       skia::Point{310, 6}, anchors::top_right);
-      skia::place_text(ctx, st.overdub ? "OVERDUB" : "REPLACE", fonts::black(13),
-                       st.overdub ? colors::white : colors::red, skia::Point{310, 22}, anchors::top_right);
+      ui::background(ctx);
+      ui::header(ctx, {.title = "TAPE", .sub = st.overdub ? "OVERDUB" : "REPLACE"});
+      ui::seg_text(ctx, label, {8, 28}, {.height = 16, .width = 8, .thickness = 2.2f, .color = label_color});
+      if (as.loop_on) {
+        ui::panel(ctx, skia::Rect::MakeXYWH(70, 30, 36, 13), ui::col::green, 3);
+        ui::label(ctx, "LOOP", {88, 37}, ui::col::bg, 9, anchors::center);
+      }
+      ui::seg_text(ctx, format_time(as.position, as.sample_rate), {312, 27},
+                   {.height = 18, .width = 9, .thickness = 2.3f, .color = recording ? ui::col::red : ui::col::text},
+                   anchors::top_right);
 
       // Lanes
-      constexpr float lane_top = 42;
-      constexpr float lane_h = 38;
+      constexpr float lane_top = 52;
+      constexpr float lane_h = 34;
       constexpr float wave_x = 52;
-      constexpr float wave_w = 310 - wave_x;
+      constexpr float wave_w = 314 - wave_x;
       const float frames_per_px = view_seconds * sr / wave_w;
       const float head_x = wave_x + wave_w * head_at;
       const double view_start = static_cast<double>(as.position) - static_cast<double>(head_at * wave_w * frames_per_px);
       auto x_of = [&](std::int64_t frame) {
         return wave_x + static_cast<float>((static_cast<double>(frame) - view_start) / frames_per_px);
       };
+      ui::panel(ctx, skia::Rect::MakeXYWH(wave_x - 2, lane_top - 2, wave_w + 4, num_tracks * lane_h + 2));
 
       // Loop region behind the lanes
       if (as.loop_out > as.loop_in) {
@@ -145,7 +149,7 @@ namespace otto::engines::tape {
         float x1 = std::clamp(x_of(as.loop_out), wave_x, wave_x + wave_w);
         if (x1 > x0) {
           ctx.drawRect(skia::Rect::MakeLTRB(x0, lane_top - 2, x1, lane_top + num_tracks * lane_h),
-                       paints::fill(as.loop_on ? colors::green.fade(0.85f) : colors::grey70));
+                       paints::fill(as.loop_on ? ui::col::green.fade(0.85f) : ui::col::panel_hi));
         }
       }
 
@@ -158,20 +162,21 @@ namespace otto::engines::tape {
 
         // Track number, red ring when armed
         if (armed) {
-          ctx.drawCircle(16, mid, 13, paints::fill(recording ? colors::red : colors::red.fade(0.6f)));
+          ctx.drawCircle(16, mid, 12, paints::fill(recording ? ui::col::red : ui::col::red.fade(0.6f)));
         }
-        skia::place_text(ctx, std::to_string(t + 1), fonts::black(20), armed ? colors::white : color,
-                         skia::Point{16, mid}, anchors::center);
+        ui::seg_text(ctx, std::to_string(t + 1), {16, mid},
+                     {.height = 14, .width = 7, .thickness = 2, .color = armed ? ui::col::text : color, .ghost = false},
+                     anchors::center);
 
         // Level bar with the meter inside it
         const float bar_x = 36, bar_w = 8, bar_top = y + 4, bar_h = lane_h - 8;
-        ctx.drawRect(skia::Rect::MakeXYWH(bar_x, bar_top, bar_w, bar_h), paints::fill(colors::grey70));
+        ctx.drawRect(skia::Rect::MakeXYWH(bar_x, bar_top, bar_w, bar_h), paints::fill(ui::col::enc_dark[static_cast<std::size_t>(t)]));
         const float lvl = st.levels[t];
         ctx.drawRect(skia::Rect::MakeXYWH(bar_x, bar_top + bar_h * (1 - lvl), bar_w, bar_h * lvl),
                      paints::fill(color.fade(0.5f)));
         const float m = std::min(1.f, meters_[t]);
         ctx.drawRect(skia::Rect::MakeXYWH(bar_x + 2, bar_top + bar_h * (1 - m), bar_w - 4, bar_h * m),
-                     paints::fill(colors::white));
+                     paints::fill(ui::col::text));
 
         // Waveform from the overview
         skia::Path path;
@@ -195,29 +200,31 @@ namespace otto::engines::tape {
         wave_paint.setStrokeCap(SkPaint::kButt_Cap);
         wave_paint.setAntiAlias(false);
         ctx.drawPath(path, wave_paint);
-        ctx.drawLine(wave_x, mid, wave_x + wave_w, mid, paints::stroke(colors::grey70, 1.f));
+        ctx.drawLine(wave_x, mid, wave_x + wave_w, mid, paints::stroke(ui::col::grid, 1.f));
       }
 
       // Play head
       ctx.drawLine(head_x, lane_top - 2, head_x, lane_top + num_tracks * lane_h,
-                   paints::stroke(recording ? colors::red : colors::white, 2.f));
+                   paints::stroke(recording ? ui::col::red : ui::col::text, 2.f));
 
       // Whole-tape bar
-      constexpr float bar_y = 206, bar_h = 12, bar_x0 = 10, bar_x1 = 310;
+      constexpr float bar_y = 194, bar_h = 8, bar_x0 = 52, bar_x1 = 314;
       const float len = static_cast<float>(std::max<std::int64_t>(1, as.length));
       auto tx = [&](std::int64_t frame) { return bar_x0 + (bar_x1 - bar_x0) * static_cast<float>(frame) / len; };
-      ctx.drawRect(skia::Rect::MakeLTRB(bar_x0, bar_y, bar_x1, bar_y + bar_h), paints::fill(colors::grey70));
-      ctx.drawRect(skia::Rect::MakeLTRB(bar_x0, bar_y, tx(as.tape_end), bar_y + bar_h), paints::fill(colors::grey50));
+      ui::panel(ctx, skia::Rect::MakeLTRB(bar_x0, bar_y, bar_x1, bar_y + bar_h), ui::col::panel_hi, 2);
+      ui::panel(ctx, skia::Rect::MakeLTRB(bar_x0, bar_y, std::max(bar_x0 + 2, tx(as.tape_end)), bar_y + bar_h), ui::col::dim, 2);
       if (as.loop_out > as.loop_in) {
-        ctx.drawRect(skia::Rect::MakeLTRB(tx(as.loop_in), bar_y - 3, tx(as.loop_out), bar_y + bar_h + 3),
-                     paints::stroke(as.loop_on ? colors::green : colors::white, 2.f));
+        ctx.drawRect(skia::Rect::MakeLTRB(tx(as.loop_in), bar_y - 2, tx(as.loop_out), bar_y + bar_h + 2),
+                     paints::stroke(as.loop_on ? ui::col::green : ui::col::text, 1.5f));
       }
-      ctx.drawLine(tx(as.position), bar_y - 4, tx(as.position), bar_y + bar_h + 4,
-                   paints::stroke(recording ? colors::red : colors::white, 2.f));
-      skia::place_text(ctx, format_time(as.tape_end, as.sample_rate), fonts::regular(12), colors::grey50,
-                       skia::Point{bar_x0, bar_y + bar_h + 6});
-      skia::place_text(ctx, format_time(as.length, as.sample_rate), fonts::regular(12), colors::grey50,
-                       skia::Point{bar_x1, bar_y + bar_h + 6}, anchors::top_right);
+      ctx.drawLine(tx(as.position), bar_y - 3, tx(as.position), bar_y + bar_h + 3,
+                   paints::stroke(recording ? ui::col::red : ui::col::text, 2.f));
+      ui::label(ctx, "TAPE", {8, bar_y + bar_h / 2}, ui::col::dim, 8, anchors::middle_left);
+      ui::label(ctx, format_time(as.tape_end, as.sample_rate), {bar_x0, bar_y + bar_h + 3}, ui::col::dim, 7);
+      ui::label(ctx, format_time(as.length, as.sample_rate), {bar_x1, bar_y + bar_h + 3}, ui::col::dim, 7,
+                anchors::top_right);
+
+      ui::footer(ctx, {"TRACK 1", "TRACK 2", "TRACK 3", "TRACK 4"});
     }
 
   private:

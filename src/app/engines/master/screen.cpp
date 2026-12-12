@@ -1,5 +1,10 @@
 #include "lib/util/with_limits.hpp"
 
+#include <numbers>
+
+#include <fmt/format.h>
+
+#include "lib/graphics/ui.hpp"
 #include "lib/widget.hpp"
 
 #include "app/domains/logic.hpp"
@@ -9,46 +14,28 @@
 
 namespace otto::engines::master {
 
-  struct VolumeWidget : graphics::Widget<VolumeWidget> {
-    float value = 0.5;
-    void do_draw(skia::Canvas& ctx)
-    {
-      float width = bounding_box.width();
-      skia::Box dial_box = bounding_box.resized({width, width}, anchors::top_left);
-      skia::Point center = {width / 2.f, width / 2.f};
-      float marker_radius = width * 0.4f;
-      float rotation = (value - 0.5f) * 270;
-      // Text
-      skia::place_text(ctx, "VOLUME", fonts::black(26), paints::fill(colors::white),
-                       bounding_box.point(anchors::bottom_center), anchors::bottom_center);
-
-      // Dot
-      ctx.drawCircle(center.x(), center.y(), 4.f, paints::fill(colors::green));
-
-      skia::saved(ctx, [&] {
-        skia::rotate(ctx, rotation, center);
-        skia::Path path;
-        path.moveTo(center);
-        path.lineTo(center - skia::Vector{0, marker_radius});
-        ctx.drawPath(path, paints::stroke(colors::green));
-      });
-
-      // Outer circle
-      skia::Path path;
-      path.arcTo(dial_box, -90.f - 0.5f * 270, 270, false);
-      ctx.drawPath(path, paints::stroke(colors::white, 3.f));
-
-      // Middle circle
-      path.reset();
-      path.arcTo(dial_box.resized({width * 0.6f, width * 0.6f}, anchors::center), -90.f - 0.5f * 270, 270, false);
-      ctx.drawPath(path, paints::stroke(colors::green.fade(0.9), 3.f));
-
-      // Inner circle
-      path.reset();
-      path.arcTo(dial_box.resized({width * 0.3f, width * 0.3f}, anchors::center), -90.f - 0.5f * 270, 270, false);
-      ctx.drawPath(path, paints::stroke(colors::green.fade(0.7), 3.f));
+  /// Big arc dial in the encoder's colour, with a glow on the lit part
+  inline void dial(skia::Canvas& ctx, skia::Point c, float r, float value, skia::Color col)
+  {
+    const float start = 135;
+    const float sweep = 270;
+    const auto box = skia::Rect::MakeXYWH(c.x() - r, c.y() - r, 2 * r, 2 * r);
+    skia::Path track;
+    track.addArc(box, start, sweep);
+    auto tp = paints::stroke(col.fade(0.82f), 6);
+    ctx.drawPath(track, tp);
+    skia::Path lit;
+    lit.addArc(box, start, sweep * std::clamp(value, 0.f, 1.f));
+    ui::glow(ctx, lit, col, 6, 13);
+    // Ticks
+    for (int i = 0; i <= 10; i++) {
+      float a = (start + sweep * static_cast<float>(i) / 10.f) * std::numbers::pi_v<float> / 180.f;
+      float r1 = r + 8;
+      float r2 = r + (i % 5 == 0 ? 14 : 11);
+      ctx.drawLine(c.x() + r1 * std::cos(a), c.y() + r1 * std::sin(a), c.x() + r2 * std::cos(a),
+                   c.y() + r2 * std::sin(a), paints::stroke(ui::col::dim, 1.5f));
     }
-  };
+  }
 
   struct MasterScreen : ScreenBase, itc::Consumer<MasterState> {
     struct Handler : LogicDomain, InputReducer<MasterState>, IInputLayer {
@@ -69,10 +56,22 @@ namespace otto::engines::master {
 
     void draw(skia::Canvas& ctx) noexcept override
     {
-      VolumeWidget volume;
-      volume.bounding_box = {skia::Box({110, 60}, {100, 120})};
-      volume.value = state().volume;
-      volume.draw(ctx);
+      const float v = state().volume;
+      ui::background(ctx);
+      ui::header(ctx, {.title = "MASTER", .sub = "OUTPUT"});
+      dial(ctx, {92, 116}, 56, v, ui::col::blue);
+      ui::seg_text(ctx, fmt::format("{}", static_cast<int>(std::round(v * 100))), {92, 116},
+                   {.height = 24, .width = 12, .thickness = 2.8f, .color = ui::col::blue}, anchors::center);
+      ui::label(ctx, "VOLUME", {92, 186}, ui::col::dim, 9, anchors::top_center);
+
+      // Output
+      const auto scope_box = skia::Rect::MakeXYWH(180, 34, 136, 150);
+      ui::panel(ctx, scope_box);
+      ui::grid(ctx, scope_box, 34, 25);
+      ui::Scope::draw(ctx, scope_box.makeInset(2, 6));
+      ui::label(ctx, "OUT", {scope_box.x() + 6, scope_box.y() + 5}, ui::col::dim, 8);
+
+      ui::footer(ctx, {"VOLUME", "", "", ""});
     }
   };
 

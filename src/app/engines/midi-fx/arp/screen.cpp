@@ -11,6 +11,7 @@
 #include "lib/skia/anim.hpp"
 #include "lib/skia/skia.hpp"
 #include "lib/widget.hpp"
+#include "lib/graphics/ui.hpp"
 
 #include "app/input.hpp"
 #include "app/services/config.hpp"
@@ -163,54 +164,44 @@ namespace otto::engines::arp {
 
     void draw(skia::Canvas& ctx) noexcept override
     {
-      // TODO: Move this to an enginedispatcher!
-      if (!state().active) {
-        const auto font = fonts::black(50);
-        skia::place_text(ctx, "OFF", font, colors::red, {320 / 2, 240 / 2}, anchors::center);
-        return;
+      const auto& s = state();
+      const bool on = s.active;
+      ui::background(ctx);
+      ui::header(ctx, {.title = "ARP", .sub = on ? "ON" : "OFF"});
+
+      // Pattern: one column per step, one dot per note
+      const auto pat = skia::Rect::MakeXYWH(4, 26, 312, 128);
+      ui::panel(ctx, pat);
+      ui::grid(ctx, pat, 30, 32);
+      skia::saved(ctx, [&] {
+        // update_dots lays the pattern out for y 65..175; move it into the panel
+        ctx.translate(0, -26);
+        for (auto& [p, special] : visual_dots.dots_coords) {
+          const auto c = ui::col::amber;
+          (void) special;
+          ctx.drawCircle(p.x(), p.y(), 6, paints::fill(c.fade(on ? 0.7f : 0.9f)));
+          ctx.drawCircle(p.x(), p.y(), 3.5f, paints::fill(on ? c : ui::col::dim));
+        }
+      });
+      if (!on) {
+        // Stamp it, so it's obvious nothing will play
+        const auto stamp = skia::Rect::MakeXYWH(pat.centerX() - 46, pat.centerY() - 16, 92, 32);
+        ui::panel(ctx, stamp, ui::col::bg, 4);
+        ctx.drawRoundRect(stamp, 4, 4, paints::stroke(ui::col::red, 2));
+        ui::seg_text(ctx, "OFF", {stamp.centerX(), stamp.centerY()},
+                     {.height = 18, .width = 10, .thickness = 2.4f, .color = ui::col::red}, anchors::center);
+        ui::label(ctx, ui::key_focus() >= 0 ? "SHIFT + ARP TURNS IT ON" : "CLICK AN ENCODER TO TURN IT ON",
+                  {pat.centerX(), stamp.bottom() + 8}, ui::col::dim, 8, anchors::top_center);
       }
 
-
-      constexpr float x_pad = 10;
-      constexpr float y_pad = 10;
-      const auto font = fonts::regular(20);
-
-      // BLUE/STYLE
-      skia::Point blue_position = {x_pad, 240 - y_pad};
-      skia::place_text(ctx, "STYLE", font, colors::blue.fade(blue_fade.key()), blue_position, anchors::bottom_left);
-      skia::place_text(ctx, display(state().playmode), font, colors::blue.fade(blue_fade.value()), blue_position,
-                       anchors::bottom_left);
-
-      // GREEN/OCTAVE
-      skia::Point green_position = {x_pad, y_pad};
-      skia::place_text(ctx, "OCTAVE", font, colors::green.fade(green_fade.key()), green_position, anchors::top_left);
-      skia::place_text(ctx, display(state().octavemode), font, colors::green.fade(green_fade.value()), green_position,
-                       anchors::top_left);
-
-      constexpr float box_width = 70.f;
-      constexpr float box_height = 15.f;
-      // RED/LENGTH
-      skia::Point red_position = {320 - x_pad, y_pad};
-
-      note_length_widget.fade_ = red_fade.value();
-      note_length_widget.bounding_box.move_to({320 - box_width - x_pad, y_pad});
-      note_length_widget.bounding_box.resize({box_width, box_height});
-      note_length_widget.draw(ctx);
-      skia::place_text(ctx, "LENGTH", font, colors::red.fade(red_fade.key()), red_position, anchors::top_right);
-
-      // YELLOW/SPEED
-      skia::Point yellow_position = {320 - x_pad, 240 - y_pad};
-      skia::place_text(ctx, "SPEED", font, colors::yellow.fade(yellow_fade.key()), yellow_position,
-                       anchors::bottom_right);
-      // subdivision_widget.fade_ = yellow_fade.value();
-      // subdivision_widget.bounding_box.move_to({320 - 50 - x_pad, 240 - box_height - y_pad});
-      // subdivision_widget.bounding_box.resize({box_width, box_height});
-      // subdivision_widget.draw(ctx);
-      skia::place_text(ctx, fmt::format("{:1}", state().bpm), font, colors::yellow.fade(yellow_fade.value()),
-                       yellow_position, anchors::bottom_right);
-
-
-      visual_dots.draw(ctx);
+      auto bpm = fmt::format("{}", static_cast<int>(s.bpm));
+      auto len = fmt::format("{}", static_cast<int>(std::round(s.note_length * 100)));
+      ui::readouts(ctx, 162,
+                   {{{display(s.playmode).c_str(), "", static_cast<float>(s.playmode.index()) / 8.f, "STYLE", false, true},
+                     {display(s.octavemode).c_str(), "", static_cast<float>(s.octavemode.index()) / 6.f, "OCTAVE", false, true},
+                     {bpm, "BPM", (static_cast<float>(s.bpm) - 20.f) / 780.f, "SPEED"},
+                     {len, "%", s.note_length, "LENGTH"}}});
+      ui::footer(ctx, {"STYLE", "OCTAVE", "SPEED", "LENGTH"});
     }
   };
 

@@ -1,5 +1,7 @@
 #include <cmath>
 
+#include "lib/graphics/ui.hpp"
+
 #include "app/services/audio.hpp"
 
 #include "tape.hpp"
@@ -139,6 +141,10 @@ namespace otto::engines::tape {
 
       storage_.transport = transport_;
       storage_.armed = arm;
+      // For the status bar on every screen
+      ui::status().tape_transport.store(static_cast<int>(transport_), std::memory_order_relaxed);
+      ui::status().tape_seconds.store(static_cast<float>(position_) / static_cast<float>(storage_.sample_rate()),
+                                      std::memory_order_relaxed);
       Producer::commit([&](TapeAudioState& s) {
         s.transport = transport_;
         s.position = position_;

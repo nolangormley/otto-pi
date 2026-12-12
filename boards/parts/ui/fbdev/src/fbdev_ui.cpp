@@ -27,6 +27,7 @@ namespace otto::drivers {
   ///  - OTTO_FPS: frame rate (default 30 with a framebuffer, 5 when headless).
   ///  - OTTO_SNAPSHOT: if set, a path that the current frame is written to (binary PPM) about once a second.
   ///    Development aid for taking screenshots on a desktop or over SSH.
+  ///  - OTTO_FRAME_STATS: if set, log the average and worst time spent drawing + copying a frame every 5 s.
   struct FbdevGraphicsDriver final : IGraphicsDriver {
     static constexpr int width = 320;
     static constexpr int height = 240;
@@ -49,13 +50,32 @@ namespace otto::drivers {
       const char* snap_path = std::getenv("OTTO_SNAPSHOT");
       int snap_every = std::max(1, fps);
       int frame = 0;
+      const bool stats = std::getenv("OTTO_FRAME_STATS") != nullptr;
+      double stat_sum = 0, stat_max = 0;
+      int stat_n = 0;
+      auto stat_since = std::chrono::steady_clock::now();
       bool keep_going = true;
       while (keep_going) {
+        auto t0 = std::chrono::steady_clock::now();
         canvas.clear(SK_ColorBLACK);
         keep_going = f(canvas);
         if (fbmem_ != nullptr) {
           SkPixmap pm;
           if (surface->peekPixels(&pm)) blit(pm);
+        }
+        if (stats) {
+          auto t1 = std::chrono::steady_clock::now();
+          double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
+          stat_sum += ms;
+          stat_max = std::max(stat_max, ms);
+          stat_n++;
+          if (t1 - stat_since > std::chrono::seconds(5)) {
+            LOGI("fbdev: frame {:.2f} ms avg, {:.2f} ms max over {} frames ({} fps target)", stat_sum / stat_n, stat_max,
+                 stat_n, fps);
+            stat_sum = stat_max = 0;
+            stat_n = 0;
+            stat_since = t1;
+          }
         }
         if (snap_path != nullptr && ++frame % snap_every == 0) snapshot(*surface, snap_path);
         next += frame_time;

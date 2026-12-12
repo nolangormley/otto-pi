@@ -11,7 +11,8 @@
 namespace otto::engines::master {
 
   struct MasterState {
-    util::Bounded<float, util::bounds<0, 1>> volume = 0;
+    // 1 matches the output gain before the volume is first touched (the driver starts at full)
+    util::Bounded<float, util::bounds<0, 1>> volume = 1;
     DECL_VISIT(volume);
   };
 

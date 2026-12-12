@@ -11,6 +11,7 @@
 #include "lib/itc/itc.hpp"
 #include "lib/skia/skia.hpp"
 #include "lib/widget.hpp"
+#include "lib/graphics/ui.hpp"
 
 #include "app/input.hpp"
 #include "app/services/config.hpp"
@@ -66,7 +67,7 @@ namespace otto::voices {
   {
     switch (pm) {
       case PlayMode::poly: return "RANDOM";
-      case PlayMode::mono: return "SUB OSC.";
+      case PlayMode::mono: return "SUB OSC";
       case PlayMode::unison: return "DETUNE";
       case PlayMode::duo: return "INTERVAL";
     };
@@ -86,167 +87,73 @@ namespace otto::voices {
     return "";
   }
 
-  struct VoiceModes : otto::graphics::Widget<VoiceModes> {
-    int active_line;
-    float rand;
-    float sub;
-    int interval;
-    float detune;
-    VoiceModes(int a, float r, float s, int i, float d) : active_line(a), rand(r), sub(s), interval(i), detune(d) {}
-
-    void do_draw(skia::Canvas& ctx)
-    {
-      float height = bounding_box.height();
-      float width = bounding_box.width();
-      // Set up x-coordinates
-      float mode_text_x = width * 0.03f;
-      float division_x = width * 0.382f; // Golden ratio
-      float aux_text_x = width * 0.412f;
-      float aux_value_x = width * 0.97f;
-
-      // Set up y-coordinates
-      float subject_height = 15.f;
-      float line_size = (height - subject_height) / 4;
-
-      auto aux_value = [&](PlayMode pm) -> std::string {
-        switch (pm) {
-          case PlayMode::poly: return fmt::format("{:.2f}", rand);
-          case PlayMode::mono: return fmt::format("{:.2f}", sub);
-          case PlayMode::unison: return fmt::format("{:.2f}", detune);
-          case PlayMode::duo: return fmt::format("{:+d}", interval);
-        };
-        return "";
-      };
-      auto draw_line = [&](skia::Canvas& ctx, bool active, float y, int i) {
-        // Background squares
-        if (active) {
-          skia::RRect left_rect = skia::RRect::MakeRectXY(skia::Rect::MakeXYWH(0, y, width, line_size), 10.f, 10.f);
-          ctx.drawRRect(left_rect, paints::fill(colors::blue));
-          ctx.drawRRect(left_rect, paints::stroke(colors::black, 1.f));
-
-          skia::RRect right_rect =
-            skia::RRect::MakeRectXY(skia::Rect::MakeXYWH(division_x, y, width - division_x, line_size), 10.f, 10.f);
-          ctx.drawRRect(right_rect, paints::fill(colors::green.dim(0.3f)));
-          ctx.drawRRect(right_rect, paints::stroke(colors::black, 4.f));
-        }
-
-        auto pm = magic_enum::enum_value<PlayMode>(i);
-        skia::place_text(ctx, playmode_string(pm), fonts::medium(24),
-                         paints::fill(active ? colors::white : colors::grey50), {mode_text_x, y + line_size * 0.5f},
-                         anchors::middle_left);
-        skia::place_text(ctx, aux_setting(pm), fonts::medium(24), paints::fill(active ? colors::white : colors::grey50),
-                         {aux_text_x, y + line_size * 0.5f}, anchors::middle_left);
-        skia::place_text(ctx, aux_value(pm), fonts::medium(24), paints::fill(active ? colors::white : colors::grey50),
-                         {aux_value_x, y + line_size * 0.5f}, anchors::middle_right);
-      };
-
-      // Top text
-      skia::Paint p = paints::fill(colors::white);
-      skia::place_text(ctx, "MODE", fonts::regular(18.f), p, {mode_text_x, 0}, anchors::top_left);
-      skia::place_text(ctx, "SETTING", fonts::regular(18.f), p, {aux_text_x, 0}, anchors::top_left);
-      skia::place_text(ctx, "VALUE", fonts::regular(18.f), p, {aux_value_x, 0}, anchors::top_right);
-      // Modes
-      for (int i = 0; i < 4; i++) {
-        draw_line(ctx, i == active_line, subject_height + float(i) * line_size, i);
-      }
-    }
-  };
-
-  struct Portamento : otto::graphics::Widget<Portamento> {
-    float value;
-    Portamento(float v) : value(v) {}
-
-    void do_draw(skia::Canvas& ctx)
-    {
-      float height = bounding_box.height();
-      float width = bounding_box.width();
-      // Yellow Main Box (Fill)
-      skia::RRect main_box = skia::RRect::MakeRectXY(skia::Rect::MakeXYWH(0, 0, width, height), 10.f, 10.f);
-      ctx.drawRRect(main_box, paints::fill(colors::yellow));
-      // Black covering box
-      skia::Rect cover_box = skia::Rect::MakeXYWH(width * value, 0, width * (1 - value), height);
-      ctx.drawRect(cover_box, paints::fill(colors::black));
-      // Yellow Main Box (Stroke)
-      ctx.drawRRect(main_box, paints::stroke(colors::yellow, 3.f));
-
-      // Text
-      skia::Paint p = paints::fill(colors::black);
-      skia::place_text(ctx, "PORTAMENTO TIME", fonts::medium(18), p, {width / 2.f, height / 2.f}, anchors::center);
-      ctx.save();
-      ctx.clipRect(cover_box);
-      p.setColor(colors::white);
-      skia::place_text(ctx, "PORTAMENTO TIME", fonts::medium(18), p, {width / 2.f, height / 2.f}, anchors::center);
-      ctx.restore();
-    }
-  };
-
-  struct LegatoGraphic : otto::graphics::Widget<LegatoGraphic> {
-    int value;
-    LegatoGraphic(int v) : value(v) {}
-
-    void do_draw(skia::Canvas& ctx)
-    {
-      float height = bounding_box.height();
-      float width = bounding_box.width();
-
-      skia::Paint p = paints::fill(colors::white);
-      // Text
-      skia::place_text(ctx, "LEGATO", fonts::regular(18), p, {0, 0}, anchors::top_left);
-
-
-      auto set_color = [&](int i) {
-        if (i == value) {
-          p.setColor(colors::red);
-        } else {
-          p.setColor(colors::grey50);
-        }
-      };
-      set_color(0);
-      skia::place_text(ctx, "OFF", fonts::medium(24), p, {0.f, height}, anchors::bottom_left);
-      set_color(1);
-      skia::place_text(ctx, "ENV.", fonts::medium(24), p, {width * 0.25f, height}, anchors::bottom_left);
-      set_color(2);
-      skia::place_text(ctx, "PORT.", fonts::medium(24), p, {width * 0.51f, height}, anchors::bottom_left);
-      set_color(3);
-      skia::place_text(ctx, "BOTH", fonts::medium(24), p, {width, height}, anchors::bottom_right);
-    }
-  };
-
   struct VoicesScreen final : itc::Consumer<VoicesState>, ScreenBase {
     using Consumer::Consumer;
 
-    VoiceModes vms{2, 0.0f, 0.0f, 3, 0.0f};
-    Portamento port{0.3};
-    LegatoGraphic leg{2};
-
-    VoicesScreen(itc::Context& c) : Consumer(c)
-    {
-      vms.bounding_box.move_to({10, 10});
-      vms.bounding_box.resize({300, 130});
-      port.bounding_box.move_to({10, 150});
-      port.bounding_box.resize({300, 30});
-      leg.bounding_box.move_to({10, 193});
-      leg.bounding_box.resize({300, 37});
-    }
-
-    void on_state_change(const VoicesState& s) noexcept override
-    {
-      vms.active_line = s.play_mode.index();
-      vms.rand = s.rand;
-      vms.sub = s.sub;
-      vms.detune = s.detune;
-      vms.interval = s.interval;
-
-      port.value = s.portamento;
-
-      leg.value = static_cast<int>(s.legato) + 2 * static_cast<int>(s.retrig);
-    }
+    void on_state_change(const VoicesState& s) noexcept override {}
 
     void draw(skia::Canvas& ctx) noexcept override
     {
-      vms.draw(ctx);
-      port.draw(ctx);
-      leg.draw(ctx);
+      const auto& s = state();
+      const int mode = static_cast<int>(s.play_mode.index());
+      const auto pm = magic_enum::enum_value<PlayMode>(static_cast<std::size_t>(mode));
+      ui::background(ctx);
+      ui::header(ctx, {.title = "VOICES", .sub = playmode_string(pm)});
+
+      // Play modes
+      for (int i = 0; i < 4; i++) {
+        const bool sel = i == mode;
+        const auto r = skia::Rect::MakeXYWH(4, 26 + static_cast<float>(i) * 48, 96, 44);
+        ui::panel(ctx, r, sel ? ui::col::blue : ui::col::panel);
+        auto name = playmode_string(magic_enum::enum_value<PlayMode>(static_cast<std::size_t>(i)));
+        ui::label(ctx, name, {r.x() + 10, r.centerY()}, sel ? ui::col::bg : ui::col::mid, 13, anchors::middle_left);
+        // How many voices each mode plays with
+        static constexpr std::array<int, 4> counts = {6, 1, 6, 2};
+        for (int v = 0; v < counts[static_cast<std::size_t>(i)]; v++) {
+          ctx.drawCircle(r.right() - 9 - static_cast<float>(v % 3) * 8, r.centerY() - 4 + static_cast<float>(v / 3) * 8, 2.5f,
+                         paints::fill(sel ? ui::col::bg : ui::col::dim));
+        }
+      }
+
+      auto row = [&](float y, int enc, std::string_view name, std::string_view value, float bar, bool bipolar = false) {
+        const auto r = skia::Rect::MakeXYWH(104, y, 212, 60);
+        ui::panel(ctx, r);
+        const auto c = ui::col::enc[static_cast<std::size_t>(enc)];
+        ui::label(ctx, name, {r.x() + 10, r.y() + 8}, c, 9);
+        ui::seg_text(ctx, value, {r.right() - 10, r.y() + 8}, {.height = 20, .width = 10, .thickness = 2.4f, .color = c},
+                     anchors::top_right);
+        ui::hbar(ctx, skia::Rect::MakeXYWH(r.x() + 10, r.bottom() - 16, r.width() - 20, 6), bar, enc, bipolar);
+      };
+
+      // Mode setting
+      switch (pm) {
+        case PlayMode::poly: row(26, 1, "RANDOM", fmt::format("{}", static_cast<int>(std::round(s.rand * 100))), s.rand); break;
+        case PlayMode::mono: row(26, 1, "SUB OSC", fmt::format("{}", static_cast<int>(std::round(s.sub * 100))), s.sub); break;
+        case PlayMode::unison:
+          row(26, 1, "DETUNE", fmt::format("{}", static_cast<int>(std::round(s.detune * 100))), s.detune);
+          break;
+        case PlayMode::duo:
+          row(26, 1, "INTERVAL", s.interval == 0 ? std::string("0") : fmt::format("{:+}", static_cast<int>(s.interval)),
+              (static_cast<float>(s.interval) + 12.f) / 24.f, true);
+          break;
+      }
+      row(90, 2, "GLIDE", fmt::format("{}", static_cast<int>(std::round(s.portamento * 100))), s.portamento);
+
+      // Legato
+      const auto lr = skia::Rect::MakeXYWH(104, 154, 212, 60);
+      ui::panel(ctx, lr);
+      ui::label(ctx, "LEGATO", {lr.x() + 10, lr.y() + 8}, ui::col::red, 9);
+      const int leg = static_cast<int>(s.legato) + 2 * static_cast<int>(s.retrig);
+      static constexpr std::array<const char*, 4> opts = {"OFF", "ENV", "GLIDE", "BOTH"};
+      for (int i = 0; i < 4; i++) {
+        const auto o = skia::Rect::MakeXYWH(lr.x() + 10 + static_cast<float>(i) * 49, lr.y() + 26, 45, 24);
+        const bool on = i == leg;
+        ui::panel(ctx, o, on ? ui::col::red : ui::col::enc_dark[3], 3);
+        ui::label(ctx, opts[static_cast<std::size_t>(i)], {o.centerX(), o.centerY() + 0.5f}, on ? ui::col::bg : ui::col::red, 9,
+                  anchors::center);
+      }
+
+      ui::footer(ctx, {"MODE", aux_setting(pm), "GLIDE", "LEGATO"});
     }
   };
 
