@@ -51,9 +51,12 @@ namespace otto {
       }
       swallowed_ += e.key;
       if (shift_) {
+        // A plain click: lift SHIFT around it, or screens would treat it as SHIFT + click
         auto click = click_for(selected());
+        next_.handle(KeyRelease{{{Key::shift}}});
         layers_.handle(KeyPress{{{click}}});
         layers_.handle(KeyRelease{{{click}}});
+        next_.handle(KeyPress{{{Key::shift}}});
       } else {
         selected_ = static_cast<Encoder>((static_cast<int>(selected()) + 1) % 4);
       }
