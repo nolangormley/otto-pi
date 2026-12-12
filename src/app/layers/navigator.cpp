@@ -93,6 +93,14 @@ namespace otto {
     }
   }
 
+  ScreenWithHandlerPtr NavKeyMap::bound_screen(Key key, bool shift) const
+  {
+    const auto& map = shift ? shift_binds_ : binds_;
+    auto found = map.find(key);
+    if (found == map.end()) return nullptr;
+    return found->second;
+  }
+
   void NavKeyMap::handle(KeyPress e) noexcept
   {
     GraphicsDomain::static_executor().execute([this, e] {

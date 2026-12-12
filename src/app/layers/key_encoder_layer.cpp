@@ -39,13 +39,15 @@ namespace otto {
           return;
         default: break;
       }
-      // A screen key
-      auto& binds = nav_.current_binds();
-      auto found = binds.find(e.key);
-      // SHIFT + SYNTH opens the engine selector: leave shift binds alone
-      bool is_current = found != binds.end() && found->second != nullptr && found->second == nav_.nav().current_screen();
+      // A screen key. SHIFT + SYNTH opens the engine selector: leave SHIFT binds alone.
+      if (shift_ && nav_.bound_screen(e.key, true) != nullptr) {
+        next_.handle(e);
+        return;
+      }
+      auto bound = nav_.bound_screen(e.key, false);
+      bool is_current = bound != nullptr && bound == nav_.nav().current_screen();
       // An overlay's own key closes it; only SHIFT + that key is ours (the click)
-      if (is_current && !shift_ && found->second.screen->is_overlay()) is_current = false;
+      if (is_current && !shift_ && bound.screen->is_overlay()) is_current = false;
       if (!is_current) {
         next_.handle(e);
         return;
