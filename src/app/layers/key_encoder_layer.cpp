@@ -43,8 +43,9 @@ namespace otto {
       auto& binds = nav_.current_binds();
       auto found = binds.find(e.key);
       // SHIFT + SYNTH opens the engine selector: leave shift binds alone
-      bool is_current = found != binds.end() && found->second != nullptr &&
-                        found->second == nav_.nav().current_screen() && !found->second.screen->is_overlay();
+      bool is_current = found != binds.end() && found->second != nullptr && found->second == nav_.nav().current_screen();
+      // An overlay's own key closes it; only SHIFT + that key is ours (the click)
+      if (is_current && !shift_ && found->second.screen->is_overlay()) is_current = false;
       if (!is_current) {
         next_.handle(e);
         return;
