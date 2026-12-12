@@ -151,6 +151,25 @@ Each detent is one tap. Holding a key autorepeats encoder steps, but not buttons
 Test without hardware: `scripts/pi/fake-keyboard.c` creates a virtual uinput keyboard. Run OTTO with
 `-l debug` to log every key it maps.
 
+### Without encoders (keys only)
+Until the encoders are fitted, the keys stand in for them (`KeyEncoderLayer`):
+
+| Keys | Does |
+|---|---|
+| PLUS / MINUS | turn the selected encoder one step; hold to repeat (faster after 1.5 s and 3 s) |
+| the key of the screen you are on (e.g. SYNTH on the synth screen) | select the next encoder: blue, green, yellow, red |
+| SHIFT + the key of the screen you are on | click the selected encoder |
+| SHIFT + PLUS / MINUS | keyboard octave up / down |
+
+Real encoders keep working at the same time. Once they are in, `-o '/KeyEncoders/enabled=false'` (or the
+same key in `ottoconf.json`) gives PLUS / MINUS back to the octave. OTTO now opens on the synth screen when
+no screen was saved.
+
+### Screenshots
+`OTTO_SNAPSHOT=/tmp/otto.ppm` makes the `fbdev` driver write the current frame to that file about once a second
+(binary PPM; `convert /tmp/otto.ppm otto.png`). It works headless too, so on a desktop you can build the
+`pi2` board natively and drive it with `--dev-console` (`key synth`, `enc blue 3`, ...).
+
 ### Power
 A Pi 2B + USB Wi-Fi dongle + DAC HAT needs a solid **5.1 V / 2.5 A micro-USB supply with an
 attached cable**. On a laptop dock's USB-C port (no PD negotiation on a Pi 2) we saw

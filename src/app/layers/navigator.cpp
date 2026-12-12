@@ -93,6 +93,14 @@ namespace otto {
     }
   }
 
+  ScreenWithHandlerPtr NavKeyMap::bound_screen(Key key, bool shift) const
+  {
+    const auto& map = shift ? shift_binds_ : binds_;
+    auto found = map.find(key);
+    if (found == map.end()) return nullptr;
+    return found->second;
+  }
+
   void NavKeyMap::handle(KeyPress e) noexcept
   {
     GraphicsDomain::static_executor().execute([this, e] {
@@ -100,6 +108,8 @@ namespace otto {
       if (found != current_binds().end() && found->second != nullptr) {
         auto bind = found->second;
         last_nav_time_ = e.timestamp;
+        // The screen being left would otherwise never see SHIFT go up, and keep showing its shift page
+        if (shift_held && bind != nav().current_screen()) nav().handle(KeyRelease{{{Key::shift}}});
         if (bind == nav().current_screen() && bind.screen->is_overlay()) {
           nav().navigate_back();
         } else {

@@ -71,6 +71,9 @@ namespace otto {
 
     void bind_nav_key(Key key, ScreenWithHandlerPtr scrn, bool shift_held = false);
 
+    /// The screen bound to `key` (with or without SHIFT), whatever SHIFT is doing right now
+    [[nodiscard]] ScreenWithHandlerPtr bound_screen(Key key, bool shift) const;
+
     void handle(KeyPress e) noexcept override;
     void handle(KeyRelease e) noexcept override;
     void handle(EncoderEvent e) noexcept override;
