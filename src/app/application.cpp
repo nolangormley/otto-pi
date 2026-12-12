@@ -4,6 +4,7 @@
 
 #include "lib/engines/synthdispatcher/synthdispatcher.hpp"
 #include "lib/globals.hpp"
+#include "lib/graphics/ui.hpp"
 #include "lib/voices/voice_manager.hpp"
 
 #include "app/engines/master/master.hpp"
@@ -191,6 +192,7 @@ namespace otto {
       midifx_eng.audio->process();
       auto res = synth.audio->process();
       tape.audio->process(res);
+      ui::Scope::push({res.data(), res.size()});
       stdr::copy(util::zip(res, res), data.output.begin());
     });
     auto stop_input = controller.set_input_handler(layers);

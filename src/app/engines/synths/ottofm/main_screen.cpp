@@ -9,6 +9,7 @@
 #include "lib/itc/itc.hpp"
 #include "lib/skia/skia.hpp"
 #include "lib/widget.hpp"
+#include "lib/graphics/ui.hpp"
 
 #include "app/input.hpp"
 #include "app/services/config.hpp"
@@ -16,6 +17,7 @@
 #include "app/services/ui_manager.hpp"
 
 #include "ottofm.hpp"
+#include "fm_draw.hpp"
 #include "widgets.hpp"
 
 namespace otto::engines::ottofm {
@@ -83,118 +85,81 @@ namespace otto::engines::ottofm {
     otto::util::EventDivider<4> divider;
   };
 
-  // For converting number to letter
-  constexpr std::array<const char*, 27> alphabet = {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M",
-                                                    "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"};
-
-
-  struct OpLine : graphics::Widget<OpLine> {
-    int index;
-    const State& state;
-
-    FractionGraphic fract;
-    DetuneGraphic detune;
-    LevelGraphic lev;
-    WaveShapeGraphic ws;
-
-    skia::Anim<float> expansion = {0, 0.15};
-    int denom = 0;
-    int numer = 0;
-
-    OpLine(int i, const State& s) : index(i), state(s)
-    {
-      fract.bounding_box.move_to({0, 0});
-      detune.bounding_box.move_to({60, 0});
-      lev.bounding_box.move_to({120, 0});
-      ws.bounding_box.move_to({180, 0});
-      bounding_box.resize({240, 40});
-      on_state_change(s);
-    }
-
-    void on_state_change(const State& s)
-    {
-      const auto& op = s.operators[index];
-      bool is_active = s.cur_op_idx == index;
-      expansion = is_active ? 1.f : 0.f;
-      auto ratio = fractions[op.ratio_idx];
-      denom = ratio.denominator;
-      numer = ratio.numerator;
-      fract.active = is_active && !s.shift;
-      detune.active = is_active && s.shift;
-      lev.active = is_active || s.shift;
-      ws.active = is_active || s.shift;
-
-      detune.value = op.detune;
-      lev.value = op.level;
-      ws.value = op.shape;
-    }
-
-    void do_draw(skia::Canvas& ctx)
-    {
-      fract.expansion = expansion;
-      detune.expansion = expansion;
-      lev.expansion = expansion;
-      ws.expansion = expansion;
-
-      fract.denominator = denom;
-      fract.numerator = numer;
-
-      fract.draw(ctx);
-      detune.draw(ctx);
-      lev.draw(ctx);
-      ws.draw(ctx);
-      bounding_box.resize({240, 20 + 20 * expansion});
-    }
-  };
-
   struct MainScreen final : itc::Consumer<State, AudioState>, ScreenBase {
     using Consumer::Consumer;
 
-    Operators ops{Consumer<AudioState>::state().activity};
-    std::array<OpLine, 4> op_lines = {
-      // Ops are counted from the bottom
-      {{3, state<State>()}, {2, state<State>()}, {1, state<State>()}, {0, state<State>()}},
-    };
-
-    sk_sp<SkTextBlob> alg_text = skia::TextBlob::MakeFromString("ALGORITHM", fonts::regular(26));
-    sk_sp<SkTextBlob> alg_letter =
-      skia::TextBlob::MakeFromString(alphabet[Consumer<State>::state().algorithm_idx], fonts::black(26));
-    SkRect rect = skia::measureText(fonts::regular(26), "A");
-
-    MainScreen(itc::Context& c) : Consumer(c)
-    {
-      ops.bounding_box = {{10, 30}, {50, 180}};
-    }
+    MainScreen(itc::Context& c) : Consumer(c) {}
 
     void on_state_change(const AudioState& s) noexcept override {}
-
-    void on_state_change(const State& s) noexcept override
-    {
-      ops.algorithm_idx = s.algorithm_idx;
-      ops.cur_op = s.cur_op_idx;
-      alg_letter = skia::TextBlob::MakeFromString(alphabet[Consumer<State>::state().algorithm_idx], fonts::black(26));
-      for (auto& op : op_lines) op.on_state_change(s);
-    }
+    void on_state_change(const State& s) noexcept override {}
 
     void draw(skia::Canvas& ctx) noexcept override
     {
-      ops.draw(ctx);
+      const auto& s = Consumer<State>::state();
+      const auto& audio = Consumer<AudioState>::state();
+      ui::background(ctx);
+      ui::header(ctx, {.title = "FM", .sub = "OPERATORS", .page = draw::page_of(s.cur_op_idx), .pages = "ABCD"});
 
-      constexpr float y_pad = 30.f;
+      // Algorithm
+      const auto alg_box = skia::Rect::MakeXYWH(4, 26, 92, 192);
+      ui::panel(ctx, alg_box);
+      ui::label(ctx, "ALGO", {10, 31}, ui::col::dim, 8);
+      ui::seg_text(ctx, fmt::format("{:02}", s.algorithm_idx + 1), {alg_box.right() - 6, 30},
+                   {.height = 12, .width = 6.5f, .thickness = 1.8f, .color = ui::col::blue}, anchors::top_right);
+      draw::algorithm(ctx, skia::Rect::MakeXYWH(14, 50, 76, 162), s.algorithm_idx, s.cur_op_idx, audio.activity);
 
-      // Draw algorithm text
+      // Live output
+      const auto scope_box = skia::Rect::MakeXYWH(100, 26, 216, 38);
+      ui::panel(ctx, scope_box);
+      ui::grid(ctx, scope_box, 27, 19);
+      ui::Scope::draw(ctx, scope_box.makeInset(2, 2));
 
-      ctx.drawTextBlob(alg_text.get(), 80, y_pad + rect.height(), paints::fill(colors::blue));
-      ctx.drawTextBlob(alg_letter.get(), 300 - rect.width(), y_pad + rect.height(), paints::fill(colors::blue));
+      // Operators, top (page A) to bottom
+      for (int row = 0; row < 4; row++) {
+        const int op_idx = 3 - row;
+        const auto& op = s.operators[static_cast<std::size_t>(op_idx)];
+        const bool sel = op_idx == s.cur_op_idx;
+        const auto r = skia::Rect::MakeXYWH(100, 68 + static_cast<float>(row) * 38, 216, 35);
+        ui::panel(ctx, r, sel ? ui::col::panel_hi : ui::col::panel);
+        if (sel) ctx.drawRoundRect(r.makeInset(0.75f, 0.75f), 4, 4, paints::stroke(ui::col::amber, 1.5f));
+        const auto opc = draw::op_colors[static_cast<std::size_t>(op_idx)];
+        char page[2] = {static_cast<char>('A' + row), 0};
+        ui::label(ctx, page, {r.x() + 10, r.centerY()}, sel ? ui::col::amber : opc.mix(ui::col::bg, 0.3f), 13,
+                  anchors::center);
 
-      float y_spacing = (skia::height - 2 * y_pad - 3 * 20 - 40 - rect.height()) / 4;
-      float y = y_pad + rect.height() + y_spacing;
+        // Ratio (or detune while shift is held)
+        const auto ratio = fractions[static_cast<std::size_t>(op.ratio_idx)];
+        const bool show_detune = s.shift && sel;
+        std::string val = show_detune ? fmt::format("{:+.2f}", static_cast<float>(op.detune)) : ratio.to_string();
+        ui::seg_text(ctx, val, {r.x() + 22, r.y() + 7},
+                     {.height = 14, .width = 7, .thickness = 2,
+                      .color = sel ? ui::col::green : ui::col::mid});
+        ui::label(ctx, show_detune ? "DETUNE" : "RATIO", {r.x() + 22, r.bottom() - 4}, ui::col::dim, 7,
+                  anchors::bottom_left);
+        if (!show_detune && std::abs(op.detune) > 0.005f) {
+          ui::label(ctx, fmt::format("{:+.2f}", static_cast<float>(op.detune)), {r.x() + 82, r.bottom() - 4}, ui::col::dim, 7,
+                    anchors::bottom_right);
+        }
 
-      for (auto& line : op_lines) {
-        line.bounding_box.move_to({80, y});
-        line.draw(ctx);
-        y += line.bounding_box.height() + y_spacing;
+        // Level
+        const auto lvl = skia::Rect::MakeXYWH(r.x() + 92, r.y() + 11, 62, 6);
+        if (sel || s.shift) {
+          ui::hbar(ctx, lvl, op.level, 2);
+        } else {
+          ui::panel(ctx, lvl, ui::col::ghost, 3);
+          ui::panel(ctx, skia::Rect::MakeXYWH(lvl.x(), lvl.y(), std::max(6.f, lvl.width() * op.level), 6),
+                    ui::col::mid, 3);
+        }
+        ui::label(ctx, fmt::format("LEVEL {:>3}", static_cast<int>(std::round(op.level * 100))),
+                  {lvl.x(), r.bottom() - 4}, ui::col::dim, 7, anchors::bottom_left);
+
+        // Shape
+        const auto wave_box = skia::Rect::MakeXYWH(r.right() - 52, r.y() + 6, 44, r.height() - 12);
+        draw::wave(ctx, wave_box, op.shape, sel || s.shift ? ui::col::red : ui::col::mid);
       }
+
+      ui::footer(ctx, {"ALGO", s.shift ? "DETUNE" : "RATIO", s.shift ? "ALL LVL" : "LEVEL",
+                       s.shift ? "ALL SHP" : "SHAPE"});
     }
 
     [[nodiscard]] LedSet led_mask() const noexcept override
@@ -204,10 +169,11 @@ namespace otto::engines::ottofm {
 
     void leds(LEDColorSet& colors) noexcept override
     {
-      colors[Led::page_a] = LEDColor::from_skia(ops.operator_colours[0].dim((1.f - op_lines[0].expansion) * 0.7f));
-      colors[Led::page_b] = LEDColor::from_skia(ops.operator_colours[1].dim((1.f - op_lines[1].expansion) * 0.7f));
-      colors[Led::page_c] = LEDColor::from_skia(ops.operator_colours[2].dim((1.f - op_lines[2].expansion) * 0.7f));
-      colors[Led::page_d] = LEDColor::from_skia(ops.operator_colours[3].dim((1.f - op_lines[3].expansion) * 0.7f));
+      const auto& s = Consumer<State>::state();
+      for (int op = 0; op < 4; op++) {
+        auto led = std::array{Led::page_d, Led::page_c, Led::page_b, Led::page_a}[static_cast<std::size_t>(op)];
+        colors[led] = LEDColor::from_skia(draw::op_colors[static_cast<std::size_t>(op)].dim(op == s.cur_op_idx ? 0 : 0.7f));
+      }
     }
   };
 

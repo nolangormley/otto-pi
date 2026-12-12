@@ -17,6 +17,7 @@
 #include "app/services/ui_manager.hpp"
 
 #include "ottofm.hpp"
+#include "fm_draw.hpp"
 #include "widgets.hpp"
 
 namespace otto::engines::ottofm {
@@ -84,124 +85,56 @@ namespace otto::engines::ottofm {
     }
   };
 
-  struct ADSRGraphic {
-    ADSRGraphic(int idx) : index(idx) {}
-    int index;
-    bool active = false;
-    graphics::ADSR graphic;
-    skia::Anim<float> size = {0, 0.15};
-
-    void on_state_change(const State& s)
-    {
-      const auto& env = s.operators[index].envelope;
-      graphic.a = env.attack;
-      graphic.d = env.decay;
-      graphic.s = env.sustain;
-      graphic.r = env.release;
-      active = s.cur_op_idx == index;
-      graphic.active = active || s.shift;
-      size = active ? 1.f : 0.f;
-    }
-
-    int will_change(const State& s)
-    {
-      const auto& env = s.operators[index].envelope;
-      if (graphic.a != env.attack) return 1;
-      if (graphic.d != env.decay) return 2;
-      if (graphic.s != env.sustain) return 3;
-      if (graphic.r != env.release) return 4;
-      return 0;
-    }
-  };
-
   struct ModScreen final : itc::Consumer<State, AudioState>, ScreenBase {
     using Consumer::Consumer;
 
-    Operators ops{state<AudioState>().activity};
-    // Operators are numbered from the bottom up
-    std::array<ADSRGraphic, 4> envelopes = {3, 2, 1, 0};
-
-    float env_size = 0;
-
-    ModScreen(itc::Context& c) : Consumer(c)
-    {
-      ops.bounding_box = {{10, 30}, {50, 180}};
-      executor().execute([this] {
-        for (auto& env : envelopes) env.on_state_change(Consumer<State>::state());
-      });
-    }
-
-    void on_state_change(const State& s) noexcept override
-    {
-      ops.algorithm_idx = s.algorithm_idx;
-      ops.cur_op = s.cur_op_idx;
-      // Before overwriting the envelope state, we check if the active envelope has any changes to show with the pop-up
-      switch (envelopes[3 - ops.cur_op].will_change(s)) {
-        case 1:
-          last_changed_parameter = std::string("ATTACK");
-          value_str =
-            fmt::format("{:4.0f}ms", 1000 * envelope_stage_duration(s.operators[s.cur_op_idx].envelope.attack));
-          popup_brightness = 1.0f;
-          break;
-        case 2:
-          last_changed_parameter = std::string("DECAY");
-          value_str =
-            fmt::format("{:4.0f}ms", 1000 * envelope_stage_duration(s.operators[s.cur_op_idx].envelope.decay));
-          popup_brightness = 1.0f;
-          break;
-        case 3:
-          last_changed_parameter = std::string("SUSTAIN");
-          value_str = fmt::format("{:.2}", s.operators[s.cur_op_idx].envelope.sustain);
-          popup_brightness = 1.0f;
-          break;
-        case 4:
-          last_changed_parameter = std::string("RELEASE");
-          value_str =
-            fmt::format("{:4.0f}ms", 1000 * envelope_stage_duration(s.operators[s.cur_op_idx].envelope.release));
-          popup_brightness = 1.0f;
-          break;
-        default: break;
-      }
-      for (auto& env : envelopes) env.on_state_change(s);
-    }
-
-    void on_state_change(const AudioState&) noexcept override{};
+    void on_state_change(const State& s) noexcept override {}
+    void on_state_change(const AudioState&) noexcept override {}
 
     void draw(skia::Canvas& ctx) noexcept override
     {
-      ops.draw(ctx);
+      const auto& s = state<State>();
+      const auto& audio = state<AudioState>();
+      const int cur = s.cur_op_idx;
+      const auto& env = s.operators[static_cast<std::size_t>(cur)].envelope;
+      const char page_letter = static_cast<char>('A' + draw::page_of(cur));
+      const auto sub = fmt::format("OPERATOR {}{}", page_letter, s.shift ? " + ALL" : "");
 
-      // Draw params for envelopes
-      constexpr int active_y = 50;
-      constexpr int not_active_y = 15;
-      constexpr int y_pad = 33;
-      constexpr int x_start = 80;
-      constexpr int x_size = 220;
-      float step = (skia::height - 2 * y_pad - active_y - not_active_y * 3) / 3.f;
+      ui::background(ctx);
+      ui::header(ctx, {.title = "ENV", .sub = sub, .page = draw::page_of(cur), .pages = "ABCD"});
 
-      float upper_y = y_pad;
-      for (auto& env : envelopes) {
-        auto& graphic = env.graphic;
-        env_size = active_y * env.size + not_active_y * (1 - env.size);
-        graphic.bounding_box.move_to({x_start, upper_y});
-        graphic.bounding_box.resize({x_size, env_size});
-        graphic.expanded = env.size;
-        graphic.active_segment = state<AudioState>().stage[env.index];
-        graphic.draw(ctx);
-        // If knobs are being turned, show the pop-up
-        // TODO: This is not working. Find out why
-        if (env.active) {
-          constexpr float padding = 6;
-          skia::place_text(ctx, last_changed_parameter, fonts::regular(14), colors::white.brighten(popup_brightness),
-                           {x_start, upper_y + env_size + padding}, anchors::top_left);
-          skia::place_text(ctx, value_str, fonts::regular(14), colors::white.brighten(popup_brightness),
-                           {x_start + x_size, upper_y + env_size + padding}, anchors::top_right);
-        }
+      // Algorithm, small, to show which operator this is
+      const auto alg_box = skia::Rect::MakeXYWH(4, 26, 50, 140);
+      ui::panel(ctx, alg_box);
+      draw::algorithm(ctx, alg_box.makeInset(4, 8), s.algorithm_idx, cur, audio.activity);
 
-        upper_y += env_size + step;
+      // Envelopes: the selected one big, the others faint behind it
+      const auto graph = skia::Rect::MakeXYWH(58, 26, 258, 140);
+      ui::panel(ctx, graph);
+      ui::grid(ctx, graph, graph.width() / 8, graph.height() / 4);
+      const auto curve_box = graph.makeInset(8, 10);
+      for (int i = 0; i < 4; i++) {
+        if (i == cur) continue;
+        const auto& e = s.operators[static_cast<std::size_t>(i)].envelope;
+        ui::adsr(ctx, curve_box, e.attack, e.decay, e.sustain, e.release,
+                 draw::op_colors[static_cast<std::size_t>(i)].fade(s.shift ? 0.2f : 0.65f), false);
       }
-    }
+      ui::adsr(ctx, curve_box, env.attack, env.decay, env.sustain, env.release,
+               draw::op_colors[static_cast<std::size_t>(cur)], true, audio.stage[static_cast<std::size_t>(cur)]);
 
+      // Readouts
+      auto [at, au] = ui::fmt_time(envelope_stage_duration(env.attack));
+      auto [dt, du] = ui::fmt_time(envelope_stage_duration(env.decay));
+      auto st = fmt::format("{}", static_cast<int>(std::round(env.sustain * 100)));
+      auto [rt, ru] = ui::fmt_time(envelope_stage_duration(env.release));
+      ui::readouts(ctx, 173,
+                   {{{at, au, env.attack, "ATTACK"},
+                     {dt, du, env.decay, "DECAY"},
+                     {st, "%", env.sustain, "SUSTAIN"},
+                     {rt, ru, env.release, "RELEASE"}}});
+
+      ui::footer(ctx, {"ATTACK", "DECAY", "SUSTAIN", "RELEASE"});
+    }
 
     [[nodiscard]] LedSet led_mask() const noexcept override
     {
@@ -210,15 +143,12 @@ namespace otto::engines::ottofm {
 
     void leds(LEDColorSet& colors) noexcept override
     {
-      colors[Led::page_a] = LEDColor::from_skia(ops.operator_colours[0].dim((1.f - envelopes[0].size) * 0.5f));
-      colors[Led::page_b] = LEDColor::from_skia(ops.operator_colours[1].dim((1.f - envelopes[1].size) * 0.5f));
-      colors[Led::page_c] = LEDColor::from_skia(ops.operator_colours[2].dim((1.f - envelopes[2].size) * 0.5f));
-      colors[Led::page_d] = LEDColor::from_skia(ops.operator_colours[3].dim((1.f - envelopes[3].size) * 0.5f));
+      const auto& s = state<State>();
+      for (int op = 0; op < 4; op++) {
+        auto led = std::array{Led::page_d, Led::page_c, Led::page_b, Led::page_a}[static_cast<std::size_t>(op)];
+        colors[led] = LEDColor::from_skia(draw::op_colors[static_cast<std::size_t>(op)].dim(op == s.cur_op_idx ? 0 : 0.5f));
+      }
     }
-
-    skia::ReturnTo<float> popup_brightness = {0, 0.5, 0.15};
-    std::string last_changed_parameter;
-    std::string value_str;
   };
 
   ScreenWithHandler make_mod_screen(itc::Context& ctx)
