@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #include <iterator>
 #include <tuple>
 #include <type_traits>

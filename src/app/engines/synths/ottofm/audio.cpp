@@ -48,6 +48,12 @@ namespace otto::engines::ottofm {
       return base + float(env_.position()) / float(env_.lengths()[stage] * env_.spu());
     }
 
+    /// True when the envelope has finished, i.e. the operator outputs silence
+    [[nodiscard]] bool done() const noexcept
+    {
+      return env_.done();
+    }
+
     /// Reset envelope
     void reset() noexcept
     {
@@ -100,6 +106,13 @@ namespace otto::engines::ottofm {
 
     void reset_envelopes() noexcept;
     void release_envelopes() noexcept;
+
+    /// All operator envelopes have finished, so the voice outputs silence.
+    /// VoiceManager skips silent voices.
+    [[nodiscard]] bool is_silent() const noexcept
+    {
+      return std::ranges::all_of(operators, &FMOperator::done);
+    }
 
     /// Sets operator frequencies. Call after next() to use updated voice frequency
     void set_frequencies() noexcept;

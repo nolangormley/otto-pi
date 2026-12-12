@@ -2,6 +2,7 @@
 #include "lib/util/with_limits.hpp"
 
 #include "lib/widget.hpp"
+#include "lib/graphics/ui.hpp"
 
 #include "app/input.hpp"
 
@@ -34,12 +35,17 @@ namespace otto::engines::slots {
       skia::Point center = {width / 2.f, width / 2.f};
       // Background
       constexpr float rect_radius = 4;
-      ctx.drawRRect(skia::RRect::MakeRectXY(bounding_box, rect_radius, rect_radius), paints::fill(colors::black));
-      ctx.drawRRect(skia::RRect::MakeRectXY(bounding_box, rect_radius, rect_radius),
-                    paints::stroke(colors::yellow, 3.f));
+      ctx.drawRRect(skia::RRect::MakeRectXY(bounding_box, rect_radius, rect_radius), paints::fill(ui::col::panel));
+      ctx.drawRRect(skia::RRect::MakeRectXY(skia::Rect(bounding_box).makeInset(1, 1), rect_radius, rect_radius),
+                    paints::stroke(ui::col::amber, 2.f));
 
-      skia::place_text(ctx, fmt::format("SLOT {}", selected_index + 1), fonts::medium(22), colors::white,
-                       {width / 2, 16}, anchors::top_center);
+      ui::seg_text(ctx, fmt::format("SLOT {}", selected_index + 1), {width / 2, 12},
+                   {.height = 16, .width = 8, .thickness = 2.2f, .color = ui::col::amber}, anchors::top_center);
+      // Which of the ten slots (channel keys) is active
+      for (int i = 0; i < 10; i++) {
+        float x = width / 2 + (static_cast<float>(i) - 4.5f) * 12;
+        ctx.drawCircle(x, 38, i == selected_index ? 3.5f : 2.f, paints::fill(i == selected_index ? ui::col::amber : ui::col::dim));
+      }
 
       constexpr float outer_radius = 20;
       constexpr float middle_radius = 12;
@@ -48,14 +54,14 @@ namespace otto::engines::slots {
       const float btn_center = height * 0.55f;
       // Blue Copy/Paste
       skia::Point copy_location = {width * 0.25f, btn_center};
-      ctx.drawCircle(copy_location, middle_radius, paints::fill(colors::blue.fade(0.5f)));
-      ctx.drawCircle(copy_location, inner_radius, paints::fill(colors::blue));
+      ctx.drawCircle(copy_location, middle_radius + 4, paints::fill(ui::col::blue.fade(0.75f)));
+      ctx.drawCircle(copy_location, inner_radius, paints::fill(ui::col::blue));
 
       if (clipboard) {
-        skia::place_text(ctx, "PASTE", fonts::medium(14), paints::fill(colors::white),
+        skia::place_text(ctx, "PASTE", ui::label_font(10), paints::fill(ui::col::text),
                          {copy_location.x(), copy_location.y() + text_offset}, anchors::top_center);
       } else {
-        skia::place_text(ctx, "COPY", fonts::medium(14), paints::fill(colors::white),
+        skia::place_text(ctx, "COPY", ui::label_font(10), paints::fill(ui::col::text),
                          {copy_location.x(), copy_location.y() + text_offset}, anchors::top_center);
       }
 
@@ -68,11 +74,11 @@ namespace otto::engines::slots {
                                                       nullptr, num_colors + 1));
       ctx.drawCircle(color_wheel_location, outer_radius, paint);
       // Black border
-      ctx.drawCircle(color_wheel_location, middle_radius, paints::fill(colors::black));
+      ctx.drawCircle(color_wheel_location, middle_radius, paints::fill(ui::col::panel));
       // Colored center
       selected_color = f_to_color(selected_color_f);
       ctx.drawCircle(color_wheel_location, inner_radius, paints::fill(selected_color));
-      skia::place_text(ctx, "COLOR", fonts::medium(14), paints::fill(colors::white),
+      skia::place_text(ctx, "COLOR", ui::label_font(10), paints::fill(ui::col::text),
                        {color_wheel_location.x(), color_wheel_location.y() + text_offset}, anchors::top_center);
     }
   };
@@ -150,7 +156,7 @@ namespace otto::engines::slots {
     {
       // Background
       skia::Rect bg_rect = skia::Rect::MakeXYWH(0, 0, otto::skia::width, otto::skia::height);
-      ctx.drawRect(bg_rect, paints::fill(colors::black.fade(0.5f)));
+      ctx.drawRect(bg_rect, paints::fill(ui::col::bg.fade(0.35f)));
 
       // Content
       widget.selected_color_f = state().slot_states[state().active_idx].selected_color_f;

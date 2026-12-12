@@ -12,6 +12,7 @@
 #include "lib/itc/itc.hpp"
 #include "lib/skia/anim.hpp"
 #include "lib/skia/skia.hpp"
+#include "lib/graphics/ui.hpp"
 #include "lib/widget.hpp"
 
 #include "app/input.hpp"
@@ -35,13 +36,28 @@ namespace otto {
       auto state = this->state();
       auto active_idx = state.active_engine;
       anim_active.set_target(float(active_idx));
+      ui::background(ctx);
+      ui::header(ctx, {.title = "ENGINE", .sub = "PICK A SYNTH"});
+      const auto list = skia::Rect::MakeXYWH(4, 26, 312, 192);
+      ui::panel(ctx, list);
+      // Highlight bar in the middle; the list scrolls under it
+      const auto bar = skia::Rect::MakeXYWH(14, list.centerY() - 20, 292, 40);
+      ui::panel(ctx, bar, ui::col::panel_hi);
+      ctx.drawRoundRect(bar, 4, 4, paints::stroke(ui::col::amber, 1.5f));
+      ctx.save();
+      ctx.clipRect(list);
       for (int i = 0; i < state.all_engines.size(); i++) {
         auto& metadata = state.all_engines[i];
-        auto color = colors::blue.mix(colors::grey50, std::clamp(std::abs(float(i) - anim_active), 0.f, 1.f));
-        auto y = 240 / 2.f + (float(i) - anim_active) * 40.f;
-        // Super simple graphics
-        skia::place_text(ctx, metadata.name, fonts::regular(32), paints::fill(color), {320 / 2.f, y}, anchors::center);
+        float dist = std::clamp(std::abs(float(i) - anim_active), 0.f, 1.f);
+        auto color = ui::col::amber.mix(ui::col::dim, dist);
+        auto y = list.centerY() + (float(i) - anim_active) * 44.f;
+        std::string name = metadata.name.c_str();
+        for (auto& ch : name) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+        ui::seg_text(ctx, name, {list.centerX(), y}, {.height = 20, .width = 11, .thickness = 2.6f, .color = color},
+                     anchors::center);
       }
+      ctx.restore();
+      ui::footer(ctx, {"ENGINE", "", "", ""});
     }
 
     void receive(EncoderEvent e) noexcept override

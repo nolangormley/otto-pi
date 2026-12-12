@@ -58,7 +58,20 @@ namespace otto::engines::nuke {
 
     void set_pitch_freqs(const float, const float) noexcept;
     void set_pitch_freqs_sync(const float, const float) noexcept;
-    void set_filter_freq(const float) noexcept;
+    void set_filter_freq(const float lfo, const float filter_env) noexcept;
+
+    /// Pitch and filter modulation is recomputed every `control_rate` samples instead of
+    /// every sample: it needs powf/expf/sin per voice, which dominated Nuke's CPU cost.
+    /// The filter cutoff glides linearly between control points, so there's no zipper noise.
+    /// 16 samples is 0.33 ms at 48 kHz.
+    static constexpr int control_rate = 16;
+
+    /// The amplitude envelope has finished, so the voice outputs silence.
+    /// VoiceManager skips silent voices.
+    [[nodiscard]] bool is_silent() const noexcept
+    {
+      return env_.done();
+    }
 
     void on_state_change(const State& s) noexcept
     {
@@ -142,6 +155,7 @@ namespace otto::engines::nuke {
     dsp::MoogLadder<> filter_;
 
     float prev_phase = 0.f;
+    int control_countdown_ = 0;
 
     float& lfo_val_common;
     LfoShapes lfo_shape = LfoShapes::sine;
@@ -205,6 +219,7 @@ namespace otto::engines::nuke {
   void Voice::on_note_on() noexcept
   {
     reset_envelopes();
+    control_countdown_ = 0; // Recompute modulation right away
   }
 
   void Voice::on_note_off() noexcept
@@ -240,39 +255,47 @@ namespace otto::engines::nuke {
     sync_osc.freq(freq * osc2_freq_ratio * (1 + osc2_pitch));
   }
 
-  void Voice::set_filter_freq(const float lfo) noexcept
+  void Voice::set_filter_freq(const float lfo, const float filter_env) noexcept
   {
     float filter_center_freq = frequency() * cutoff * cutoff * 10;
-    filter_center_freq *= powf(2, 0.3 * lfo);
-    filter_center_freq += (expf(env_filter_() * env_filter_amount) - 1.f) * 20000.f;
+    filter_center_freq *= powf(2, 0.3f * lfo);
+    filter_center_freq += (expf(filter_env * env_filter_amount) - 1.f) * 20000.f;
     float filter_freq = std::clamp(filter_center_freq, 1.f, 20000.f);
-    filter_.setCutoff(filter_freq);
+    filter_.setCutoffRamp(filter_freq, control_rate);
   }
 
   float Voice::operator()() noexcept
   {
     // LFO
+    // Envelopes advance every sample; the expensive modulation math runs at control rate
     float lfo_val = lfo_val_common * lfo_envelope_();
-    set_filter_freq(lfo_val * lfo_to_filter);
+    const float filter_env = env_filter_();
+    const bool control_tick = control_countdown_-- <= 0;
+    if (control_tick) {
+      control_countdown_ = control_rate - 1;
+      set_filter_freq(lfo_val * lfo_to_filter, filter_env);
+      if (mode == Mode::Sync) {
+        set_pitch_freqs_sync(lfo_val * lfo_to_pitch, lfo_val * lfo_to_osc2_pitch);
+      } else {
+        set_pitch_freqs(lfo_val * lfo_to_pitch, lfo_val * lfo_to_osc2_pitch);
+      }
+    }
 
     float before_filter = 0;
     switch (mode) {
       case Mode::None: {
-        set_pitch_freqs(lfo_val * lfo_to_pitch, lfo_val * lfo_to_osc2_pitch);
         // Increment oscillators
         float osc_1 = osc1();
         float osc_2 = osc2();
         before_filter = 0.5 * (osc1_mix * osc_1 + osc2_mix * osc_2);
       } break;
       case Mode::Ringmod: {
-        set_pitch_freqs(lfo_val * lfo_to_pitch, lfo_val * lfo_to_osc2_pitch);
         // Increment oscillators
         float osc_1 = osc1();
         float osc_2 = osc2();
         before_filter = osc1_mix * osc_1 + osc2_mix * osc_1 * osc_2;
       } break;
       case Mode::Sync: {
-        set_pitch_freqs_sync(lfo_val * lfo_to_pitch, lfo_val * lfo_to_osc2_pitch);
         float osc_1 = osc1();
         float osc_2 = sync_osc();
         before_filter = osc1_mix * osc_1 + osc2_mix * osc_2;

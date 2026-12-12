@@ -1,5 +1,7 @@
 #pragma once
 
+#include <memory>
+
 #include <RtMidi.h>
 
 #include "lib/util/algorithm.hpp"
@@ -14,6 +16,15 @@ namespace otto {
   struct RtMidiDriver {
     RtMidiDriver(drivers::MidiController& midi) : midi_(midi)
     {
+      // MIDI is optional: a machine without an ALSA sequencer (/dev/snd/seq), e.g.
+      // a container or a minimal Pi image, should still boot, just without MIDI.
+      try {
+        midi_in_ptr_ = std::make_unique<RtMidiIn>(RtMidi::Api::UNSPECIFIED, "OTTO");
+      } catch (RtMidiError& e) {
+        LOGW("MIDI disabled: {}", e.getMessage());
+        return;
+      }
+      auto& midi_in_ = *midi_in_ptr_;
       midi_in_.openVirtualPort("OTTO in");
       for (auto i = 0U; i < midi_in_.getPortCount(); i++) {
         auto port = midi_in_.getPortName(i);
@@ -44,6 +55,6 @@ namespace otto {
 
   private:
     drivers::MidiController& midi_;
-    RtMidiIn midi_in_ = {RtMidi::Api::UNSPECIFIED, "OTTO"};
+    std::unique_ptr<RtMidiIn> midi_in_ptr_;
   };
 } // namespace otto

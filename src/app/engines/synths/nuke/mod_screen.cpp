@@ -8,6 +8,7 @@
 #include "lib/itc/itc.hpp"
 #include "lib/skia/skia.hpp"
 #include "lib/widget.hpp"
+#include "lib/graphics/ui.hpp"
 
 #include "app/engines/synths/nuke/state.hpp"
 #include "app/input.hpp"
@@ -97,107 +98,121 @@ namespace otto::engines::nuke {
   struct ModScreen final : itc::Consumer<State>, ScreenBase {
     using Consumer::Consumer;
 
-    ADSRGraphic volume_widget{0};
-    ADSGraphic filter_widget{1};
-    LFOGraphic lfo_widget{2};
-    Targets targets_widget{3};
+    void on_state_change(const State& s) noexcept override {}
 
-    float widget_size = 0;
+    static constexpr std::array<const char*, 8> lfo_names = {"FLAT", "RAMP UP", "RAMP DN", "TRI",
+                                                             "SQUARE", "SINE", "C2", "S5"};
 
-    // FourParams params0{"Volume Envelope", {"Attack", "Decay", "Sustain", "Release"}};
-    // FourParams params1{"Filter Envelope", {"Attack", "Decay", "Sustain", "Amount"}};
-    // FourParams params2{"LFO", {"Speed", "Type", "Attack", "Decay"}};
-    // FourParams params3{"Targets", {"Pitch", "Volume", "Filter", "Ring Mod"}};
-
-    ModScreen(itc::Context& c) : Consumer(c)
+    /// LFO shape over a few periods, faded in by the LFO attack and out by its decay
+    void draw_lfo(skia::Canvas& ctx, skia::Rect r, const State& s)
     {
-      volume_widget.on_state_change(Consumer<State>::state());
-      filter_widget.on_state_change(Consumer<State>::state());
-      lfo_widget.on_state_change(Consumer<State>::state());
-      targets_widget.on_state_change(Consumer<State>::state());
-      // params0.bounding_box = {{10, 30}, {270, 160}};
-      // params1.bounding_box = {{10, 30}, {270, 160}};
-      // params2.bounding_box = {{10, 30}, {270, 160}};
-      // params3.bounding_box = {{10, 30}, {270, 160}};
-    }
-
-    void on_state_change(const State& s) noexcept override
-    {
-      active_idx = s.active_idx;
-      volume_widget.on_state_change(s);
-      filter_widget.on_state_change(s);
-      lfo_widget.on_state_change(s);
-      targets_widget.on_state_change(s);
-      // params0.set({s.envparam0_0, s.envparam0_1, s.envparam0_2, s.envparam0_3});
-      // params1.set({s.envparam1_0, s.envparam1_1, s.envparam1_2, s.envparam1_3});
-      // params2.set({s.envparam2_0, s.envparam2_1, s.envparam2_2, s.envparam2_3});
-      // params3.set({s.envparam3_0, s.envparam3_1, s.envparam3_2, s.envparam3_3});
-    }
-
-    void draw_mod_widget(skia::Canvas& ctx, auto& graphic, skia::Point pos, skia::Vector size, float expansion) noexcept
-    {
-      graphic.bounding_box.move_to({pos.x(), pos.y()});
-      graphic.bounding_box.resize({size.x(), size.y()});
-      graphic.expanded = expansion;
-      graphic.draw(ctx);
+      gam::LFO<gam::phsInc::Loop, gam::Domain1> lfo;
+      const int n = static_cast<int>(r.width() / 2);
+      const float periods = 1.5f + 6 * s.lfo_speed;
+      lfo.freq(periods / static_cast<float>(n));
+      auto shape = static_cast<LfoShapes>(static_cast<int>(s.lfo_type));
+      const float att = 0.05f + 0.4f * s.lfo_attack;
+      const bool sustain = s.lfo_decay > 0.99f;
+      const float dec = 0.1f + 0.9f * s.lfo_decay;
+      skia::Path wave;
+      skia::Path env;
+      for (int k = 0; k <= n; k++) {
+        float t = static_cast<float>(k) / static_cast<float>(n);
+        float e = t < att ? t / att : sustain ? 1.f : std::max(0.f, 1.f - (t - att) / dec);
+        float v = lfo_take_graphics(lfo, shape);
+        // gam shapes are bipolar except constant
+        float x = r.x() + static_cast<float>(k) * 2;
+        float y = r.centerY() - v * e * (r.height() / 2 - 4);
+        float ey = r.centerY() - e * (r.height() / 2 - 4);
+        if (k == 0) {
+          wave.moveTo(x, y);
+          env.moveTo(x, ey);
+        } else {
+          wave.lineTo(x, y);
+          env.lineTo(x, ey);
+        }
+      }
+      auto dash = paints::stroke(ui::col::yellow.fade(0.5f), 1);
+      ctx.drawPath(env, dash);
+      ui::glow(ctx, wave, ui::col::green, 2, 6);
     }
 
     void draw(skia::Canvas& ctx) noexcept override
     {
-      // Draw params for widgets
-      constexpr int active_y = 50;
-      constexpr int not_active_y = 15;
-      constexpr int y_pad = 33;
-      constexpr int x_start = 20;
-      constexpr int x_size = 280;
-      float step = (skia::height - 2 * y_pad - active_y - not_active_y * 3) / 3.f;
+      const auto& s = state();
+      const int page = std::clamp(s.active_idx, 0, 3);
+      static constexpr std::array<const char*, 4> pages = {"VOLUME ENV", "FILTER ENV", "LFO", "LFO TARGETS"};
+      ui::background(ctx);
+      ui::header(ctx, {.title = "NUKE", .sub = pages[static_cast<std::size_t>(page)], .page = page, .pages = "ABCD"});
 
-      float upper_y = 12.f + y_pad;
+      const auto graph = skia::Rect::MakeXYWH(4, 26, 312, 140);
+      ui::panel(ctx, graph);
+      ui::grid(ctx, graph, graph.width() / 12, graph.height() / 4);
+      const auto box = graph.makeInset(10, 12);
 
-      skia::place_text(ctx, "VOLUME ENVELOPE", fonts::regular(22), colors::grey50.fade(1.f - volume_widget.size), {x_start, 14.f});
-      skia::place_text(ctx, "FILTER ENVELOPE", fonts::regular(22), colors::grey50.fade(1.f - filter_widget.size), {x_start, 14.f});
-      skia::place_text(ctx, "LFO", fonts::regular(22), colors::grey50.fade(1.f - lfo_widget.size), {x_start, 14.f});
-      skia::place_text(ctx, "LFO TARGETS", fonts::regular(22), colors::grey50.fade(1.f - targets_widget.expansion),
-                       {x_start, 14.f});
-
-      // Volume
-      auto& volume_graphic = volume_widget.graphic;
-      widget_size = active_y * volume_widget.size + not_active_y * (1 - volume_widget.size);
-      draw_mod_widget(ctx, volume_graphic, {x_start, upper_y}, {x_size, widget_size}, volume_widget.size);
-      upper_y += widget_size + step;
-
-      // Filter
-      auto& filter_graphic = filter_widget.graphic;
-      widget_size = active_y * filter_widget.size + not_active_y * (1 - filter_widget.size);
-      draw_mod_widget(ctx, filter_graphic, {x_start, upper_y}, {x_size, widget_size}, filter_widget.size);
-      upper_y += widget_size + step;
-
-      // LFO
-      auto& lfo_graphic = lfo_widget.graphic;
-      widget_size = active_y * lfo_widget.size + not_active_y * (1 - lfo_widget.size);
-      draw_mod_widget(ctx, lfo_graphic, {x_start, upper_y}, {x_size, widget_size}, lfo_widget.size);
-      upper_y += widget_size + step;
-
-      // Targets
-      widget_size = active_y * targets_widget.expansion + not_active_y * (1 - targets_widget.expansion);
-      draw_mod_widget(ctx, targets_widget, {x_start, upper_y}, {x_size, widget_size}, targets_widget.expansion);
+      auto dur = [](float v, float mul = 1) { return ui::fmt_time(mul * envelope_stage_duration(v)); };
+      auto pct = [](float v) { return fmt::format("{}", static_cast<int>(std::round(v * 100))); };
+      switch (page) {
+        case 0: {
+          ui::adsr(ctx, box, s.attack, s.decay, s.sustain, s.release, ui::col::blue, true);
+          auto [at, au] = dur(s.attack);
+          auto [dt, du] = dur(s.decay);
+          auto st = pct(s.sustain);
+          auto [rt, ru] = dur(s.release);
+          ui::readouts(ctx, 173, {{{at, au, s.attack, "ATTACK"}, {dt, du, s.decay, "DECAY"},
+                                   {st, "%", s.sustain, "SUSTAIN"}, {rt, ru, s.release, "RELEASE"}}});
+          ui::footer(ctx, {"ATTACK", "DECAY", "SUSTAIN", "RELEASE"});
+        } break;
+        case 1: {
+          // Height of the curve shows how far the envelope opens the filter
+          auto fbox = box;
+          fbox.fTop = box.bottom() - box.height() * std::max(0.08f, static_cast<float>(s.filter_amount));
+          ui::adsr(ctx, fbox, s.filter_attack, s.filter_decay, s.filter_sustain, 0.15f, ui::col::yellow, true);
+          ui::label(ctx, "FILTER OPENS BY AMOUNT", {box.right(), box.y()}, ui::col::dim, 8, anchors::top_right);
+          auto [at, au] = dur(s.filter_attack);
+          auto [dt, du] = dur(s.filter_decay, 4);
+          auto st = pct(s.filter_sustain);
+          auto am = pct(s.filter_amount);
+          ui::readouts(ctx, 173, {{{at, au, s.filter_attack, "ATTACK"}, {dt, du, s.filter_decay, "DECAY"},
+                                   {st, "%", s.filter_sustain, "SUSTAIN"}, {am, "%", s.filter_amount, "AMOUNT"}}});
+          ui::footer(ctx, {"ATTACK", "DECAY", "SUSTAIN", "AMOUNT"});
+        } break;
+        case 2: {
+          draw_lfo(ctx, box, s);
+          auto sp = pct(s.lfo_speed);
+          const char* type = lfo_names[static_cast<std::size_t>(std::clamp<int>(s.lfo_type, 0, 7))];
+          auto at = pct(s.lfo_attack);
+          std::string dc = s.lfo_decay > 0.99f ? std::string("HOLD") : pct(s.lfo_decay);
+          ui::readouts(ctx, 173, {{{sp, "", s.lfo_speed, "SPEED"},
+                                   {type, "", static_cast<float>(s.lfo_type) / 7.f, "SHAPE", false, true},
+                                   {at, "", s.lfo_attack, "FADE IN"},
+                                   {dc, "", s.lfo_decay, "FADE OUT"}}});
+          ui::footer(ctx, {"SPEED", "SHAPE", "FADE IN", "FADE OUT"});
+        } break;
+        default: {
+          // One row per target, bipolar for pitch
+          const std::array<float, 4> amounts = {s.lfo_pitch_amount, s.lfo_volume_amount, s.lfo_filter_amount,
+                                                s.lfo_osc2_pitch_amount};
+          const std::array<const char*, 4> names = {"PITCH", "VOLUME", "FILTER", "OSC 2"};
+          for (int i = 0; i < 4; i++) {
+            const float y = box.y() + 4 + static_cast<float>(i) * 29;
+            const bool bip = i == 0;
+            const float v = bip ? (amounts[static_cast<std::size_t>(i)] + 1) / 2 : amounts[static_cast<std::size_t>(i)];
+            ui::label(ctx, names[static_cast<std::size_t>(i)], {box.x() + 4, y + 6}, ui::col::enc[static_cast<std::size_t>(i)], 10,
+                      anchors::middle_left);
+            ui::hbar(ctx, skia::Rect::MakeXYWH(box.x() + 70, y + 2, 160, 8), v, i, bip);
+            auto txt = bip ? fmt::format("{:+}", static_cast<int>(std::round(amounts[0] * 100)))
+                           : pct(amounts[static_cast<std::size_t>(i)]);
+            ui::seg_text(ctx, txt, {box.right() - 4, y - 1},
+                         {.height = 14, .width = 7, .thickness = 1.9f, .color = ui::col::enc[static_cast<std::size_t>(i)]},
+                         anchors::top_right);
+          }
+          // Little LFO preview so it's clear what's being routed
+          draw_lfo(ctx, skia::Rect::MakeXYWH(10, 176, 300, 36), s);
+          ui::footer(ctx, {"PITCH", "VOLUME", "FILTER", "OSC 2"});
+        } break;
+      }
     }
-
-    [[nodiscard]] LedSet led_mask() const noexcept override
-    {
-      return led_groups::pages;
-    }
-
-    void leds(LEDColorSet& leds) noexcept override
-    {
-      leds[Led::page_a] = LEDColor::from_skia(colors::white.dim(1.f - 0.5f * volume_widget.size));
-      leds[Led::page_b] = LEDColor::from_skia(colors::white.dim(1.f - 0.5f * filter_widget.size));
-      leds[Led::page_c] = LEDColor::from_skia(colors::white.dim(1.f - 0.5f * lfo_widget.size));
-      leds[Led::page_d] = LEDColor::from_skia(colors::white.dim(1.f - 0.5f * targets_widget.expansion));
-    }
-
-  private:
-    int active_idx = 0;
   };
 
   ScreenWithHandler make_mod_screen(itc::Context& chan)
