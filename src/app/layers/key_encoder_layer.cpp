@@ -106,7 +106,7 @@ namespace otto {
 
   void KeyEncoderLayer::step(int steps) noexcept
   {
-    layers_.handle(EncoderEvent{{selected(), steps}});
+    layers_.handle(EncoderEvent{{selected(), steps, true}});
   }
 
 } // namespace otto

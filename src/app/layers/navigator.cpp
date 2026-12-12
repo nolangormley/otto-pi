@@ -100,6 +100,8 @@ namespace otto {
       if (found != current_binds().end() && found->second != nullptr) {
         auto bind = found->second;
         last_nav_time_ = e.timestamp;
+        // The screen being left would otherwise never see SHIFT go up, and keep showing its shift page
+        if (shift_held && bind != nav().current_screen()) nav().handle(KeyRelease{{{Key::shift}}});
         if (bind == nav().current_screen() && bind.screen->is_overlay()) {
           nav().navigate_back();
         } else {
