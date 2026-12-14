@@ -1,5 +1,7 @@
 #include "app/services/audio.hpp"
 
+#include <cmath>
+
 #include <Gamma/Delay.h>
 #include <Gamma/Envelope.h>
 #include <Gamma/Oscillator.h>
@@ -45,6 +47,15 @@ namespace otto::engines::nuke {
     return integral + adjusted_fractional / 2.f;
   }
 
+  /// Leaves the signal alone below 0.75 and bends anything louder smoothly towards 1, so chords
+  /// (up to 6 voices summed) saturate instead of hard-clipping at the DAC
+  inline float soft_limit(float x) noexcept
+  {
+    const float ax = std::abs(x);
+    if (ax <= 0.75f) return x;
+    return std::copysign(0.75f + 0.25f * std::tanh((ax - 0.75f) * 4.f), x);
+  }
+
   struct Voice : voices::VoiceBase<Voice> {
     Voice(const State& state, float& lfo) noexcept;
 
@@ -65,6 +76,12 @@ namespace otto::engines::nuke {
     /// The filter cutoff glides linearly between control points, so there's no zipper noise.
     /// 16 samples is 0.33 ms at 48 kHz.
     static constexpr int control_rate = 16;
+
+    /// Per-voice output level. The ladder filter loses a lot of level (it removes most of a saw's harmonics and
+    /// its resonance feedback cuts the passband), so a single held note at the default sound peaks around
+    /// -3 dBFS, close to OTTOFM and the DRUMS kits. It used to be 0.25 with an extra 0.5 in the oscillator mix,
+    /// which put Nuke about 18 dB below the other engines.
+    static constexpr float output_gain = 0.9f;
 
     /// The amplitude envelope has finished, so the voice outputs silence.
     /// VoiceManager skips silent voices.
@@ -180,7 +197,7 @@ namespace otto::engines::nuke {
       auto buf = buffer_pool().allocate();
       for (auto& s : buf) {
         lfo_val = lfo_take(lfo, lfo_shape);
-        s = voice_mgr_();
+        s = soft_limit(voice_mgr_());
       }
       return buf;
     }
@@ -287,7 +304,8 @@ namespace otto::engines::nuke {
         // Increment oscillators
         float osc_1 = osc1();
         float osc_2 = osc2();
-        before_filter = 0.5 * (osc1_mix * osc_1 + osc2_mix * osc_2);
+        // The mix weights already sum to 1, so this peaks at 1 like the other modes
+        before_filter = osc1_mix * osc_1 + osc2_mix * osc_2;
       } break;
       case Mode::Ringmod: {
         // Increment oscillators
@@ -307,9 +325,7 @@ namespace otto::engines::nuke {
     }
 
     float after_filter = filter_(before_filter);
-    // float after_filter = before_filter;
-    return after_filter * env_() * (1 + lfo_val * lfo_to_volume) * 0.25f;
-    // return 0.f;
+    return after_filter * env_() * (1 + lfo_val * lfo_to_volume) * output_gain;
   }
 
 } // namespace otto::engines::nuke
