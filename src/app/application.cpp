@@ -107,6 +107,9 @@ namespace otto {
       return 1;
     }
 
+    // Before any other thread starts: it blocks SIGINT / SIGTERM / SIGUSR1 in this thread and in every thread
+    // started later, so only its waiter thread gets them. A thread started earlier would take a SIGTERM and die.
+    RuntimeController rt;
     log::init();
     log::set_level(log::level::from_str(args.get<std::string>("--log-level")));
 
@@ -126,7 +129,6 @@ namespace otto {
     }
 
     // Services
-    RuntimeController rt;
     auto confman = [&] {
       if (auto conf = args.present("--config")) {
         return ConfigManager(std::filesystem::path(*conf));
