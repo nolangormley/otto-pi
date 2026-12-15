@@ -1,13 +1,12 @@
 #include "app/services/audio.hpp"
 
-#include <cmath>
-
 #include <Gamma/Delay.h>
 #include <Gamma/Envelope.h>
 #include <Gamma/Oscillator.h>
 
 #include "lib/dsp/moog_components.hpp"
 #include "lib/dsp/polyblep.hpp"
+#include "lib/dsp/soft_limit.hpp"
 #include "lib/dsp/triangle_wave.hpp"
 #include "lib/voices/voice_manager.hpp"
 
@@ -47,15 +46,6 @@ namespace otto::engines::nuke {
     return integral + adjusted_fractional / 2.f;
   }
 
-  /// Leaves the signal alone below 0.75 and bends anything louder smoothly towards 1, so chords
-  /// (up to 6 voices summed) saturate instead of hard-clipping at the DAC
-  inline float soft_limit(float x) noexcept
-  {
-    const float ax = std::abs(x);
-    if (ax <= 0.75f) return x;
-    return std::copysign(0.75f + 0.25f * std::tanh((ax - 0.75f) * 4.f), x);
-  }
-
   struct Voice : voices::VoiceBase<Voice> {
     Voice(const State& state, float& lfo) noexcept;
 
@@ -77,11 +67,11 @@ namespace otto::engines::nuke {
     /// 16 samples is 0.33 ms at 48 kHz.
     static constexpr int control_rate = 16;
 
-    /// Per-voice output level. The ladder filter loses a lot of level (it removes most of a saw's harmonics and
-    /// its resonance feedback cuts the passband), and a filtered saw sounds quieter than OTTOFM's sines at the
-    /// same peak. At 1.5 a held note at the default sound has an RMS around -6 dBFS (OTTOFM: about -3), and its
-    /// peaks just reach the soft limiter. It used to be 0.25 with an extra 0.5 in the oscillator mix (RMS -27).
-    static constexpr float output_gain = 1.5f;
+    /// Per-voice output level, before the voice manager's 1/3. The ladder filter loses a lot of level (it removes
+    /// most of a saw's harmonics and its resonance feedback cuts the passband), so this is set by ear-level RMS:
+    /// at 2.0 a held note at the default sound has about the same RMS as an OTTOFM note. It used to be 0.25
+    /// with an extra 0.5 in the oscillator mix, about 24 dB quieter.
+    static constexpr float output_gain = 2.0f;
 
     /// The amplitude envelope has finished, so the voice outputs silence.
     /// VoiceManager skips silent voices.
@@ -197,7 +187,7 @@ namespace otto::engines::nuke {
       auto buf = buffer_pool().allocate();
       for (auto& s : buf) {
         lfo_val = lfo_take(lfo, lfo_shape);
-        s = soft_limit(voice_mgr_());
+        s = dsp::soft_limit(voice_mgr_());
       }
       return buf;
     }

@@ -237,9 +237,10 @@ namespace otto::voices {
   template<AVoice Voice, std::size_t N>
   struct VoiceManager : midi::MidiHandler, itc::Consumer<VoicesState>, AudioDomain {
     static constexpr std::size_t voice_count_v = N;
-    /// Voice range is approximately -1 to 1. This ensures the synth range is
-    /// approximately the same.
-    static constexpr float normal_volume = 1.f / float(voice_count_v);
+    /// Voice range is approximately -1 to 1. 1/N kept the sum of all N voices inside -1..1, but made a single
+    /// note (and the arpeggiator, which plays one at a time) about 15 dB quieter than the DRUMS engine. Three voices
+    /// now reach full scale; the synths soft-limit their output (dsp::soft_limit) so bigger chords saturate.
+    static constexpr float normal_volume = 1.f / 3.f;
 
     template<typename... Args>
     requires std::is_constructible_v<Voice, Args...> //

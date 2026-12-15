@@ -3,6 +3,7 @@
 #include <Gamma/Envelope.h>
 #include <Gamma/Oscillator.h>
 
+#include "lib/dsp/soft_limit.hpp"
 #include "lib/voices/voice_manager.hpp"
 
 #include "ottofm.hpp"
@@ -149,7 +150,7 @@ namespace otto::engines::ottofm {
     util::audio_buffer process() noexcept override
     {
       auto buf = buffer_pool().allocate();
-      stdr::generate(buf, std::ref(voice_mgr_));
+      for (auto& s : buf) s = dsp::soft_limit(voice_mgr_());
       Producer::commit([&](auto& state) {
         for (auto&& [op, act] : util::zip(voice_mgr_.last_triggered_voice().operators, state.activity)) {
           act = op.get_activity_level();
