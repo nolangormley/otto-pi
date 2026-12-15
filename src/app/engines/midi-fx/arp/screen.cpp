@@ -57,7 +57,7 @@ namespace otto::engines::arp {
 
     [[nodiscard]] util::enum_bitset<Key> key_mask() const noexcept override
     {
-      return key_groups::enc_clicks + Key::shift;
+      return key_groups::enc_clicks | key_groups::pages;
     }
 
     // TODO: Move this to the dispatcher!
@@ -68,6 +68,8 @@ namespace otto::engines::arp {
         case Key::green_enc_click: [[fallthrough]];
         case Key::yellow_enc_click: [[fallthrough]];
         case Key::red_enc_click: state.active = !state.active; break;
+        case Key::page_a: state.page = 0; break;
+        case Key::page_b: state.page = 1; break;
         default: break;
       }
     }
@@ -82,11 +84,14 @@ namespace otto::engines::arp {
           state.octavemode += om_divider(e);
         } break;
         case Encoder::yellow: {
-          // state.subdivision += sd_divider(e);
-          state.bpm += e.steps;
+          state.tempo += e.steps;
         } break;
         case Encoder::red: {
-          state.note_length += e.steps * 0.01;
+          if (state.page == 1) {
+            state.note_length += e.steps * 0.01;
+          } else {
+            state.rate += rate_divider(e);
+          }
         } break;
       }
     }
@@ -94,7 +99,7 @@ namespace otto::engines::arp {
   private:
     otto::util::EventDivider<4> pm_divider;
     otto::util::EventDivider<4> om_divider;
-    otto::util::EventDivider<4> sd_divider;
+    otto::util::EventDivider<4> rate_divider;
   };
 
   struct Screen final : itc::Consumer<State>, ScreenBase {
@@ -112,7 +117,7 @@ namespace otto::engines::arp {
 
     // int old_subdivision = 1;
     // Subdivision subdivision_widget;
-    int old_bpm = 480;
+    int old_tempo = 120;
     skia::KeyValueFade<float> yellow_fade = {fade_in_time, hold_time, fade_back_time};
 
     float old_note_length = 0.3;
@@ -149,9 +154,9 @@ namespace otto::engines::arp {
       //   subdivision_widget.num_dots_ = s.subdivision;
       //   old_subdivision = s.subdivision;
       // }
-      if (old_bpm != s.bpm) {
+      if (old_tempo != s.tempo) {
         yellow_fade.trigger();
-        old_bpm = s.bpm;
+        old_tempo = s.tempo;
       }
       // Note length
       if (old_note_length != s.note_length) {
@@ -167,7 +172,7 @@ namespace otto::engines::arp {
       const auto& s = state();
       const bool on = s.active;
       ui::background(ctx);
-      ui::header(ctx, {.title = "ARP", .sub = on ? "ON" : "OFF"});
+      ui::header(ctx, {.title = "ARP", .sub = on ? "ON" : "OFF", .page = s.page, .pages = "AB"});
 
       // Pattern: one column per step, one dot per note
       const auto pat = skia::Rect::MakeXYWH(4, 26, 312, 128);
@@ -194,14 +199,19 @@ namespace otto::engines::arp {
                   {pat.centerX(), stamp.bottom() + 8}, ui::col::dim, 8, anchors::top_center);
       }
 
-      auto bpm = fmt::format("{}", static_cast<int>(s.bpm));
+      auto tempo = fmt::format("{}", static_cast<int>(s.tempo));
+      const auto& rate = rates[static_cast<std::size_t>(static_cast<int>(s.rate))];
       auto len = fmt::format("{}", static_cast<int>(std::round(s.note_length * 100)));
+      const bool length_page = s.page == 1;
+      const ui::Readout last = length_page
+                                 ? ui::Readout{len, "%", s.note_length, "LENGTH"}
+                                 : ui::Readout{rate.name, "", static_cast<float>(s.rate) / 5.f, "RATE", false, true};
       ui::readouts(ctx, 162,
                    {{{display(s.playmode).c_str(), "", static_cast<float>(s.playmode.index()) / 8.f, "STYLE", false, true},
                      {display(s.octavemode).c_str(), "", static_cast<float>(s.octavemode.index()) / 6.f, "OCTAVE", false, true},
-                     {bpm, "BPM", (static_cast<float>(s.bpm) - 20.f) / 780.f, "SPEED"},
-                     {len, "%", s.note_length, "LENGTH"}}});
-      ui::footer(ctx, {"STYLE", "OCTAVE", "SPEED", "LENGTH"});
+                     {tempo, "BPM", (static_cast<float>(s.tempo) - 40.f) / 260.f, "TEMPO"},
+                     last}});
+      ui::footer(ctx, {"STYLE", "OCTAVE", "TEMPO", length_page ? "LENGTH" : "RATE"});
     }
   };
 

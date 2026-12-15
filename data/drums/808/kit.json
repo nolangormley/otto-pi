@@ -1,0 +1,115 @@
+{
+  "name": "808",
+  "license": "CC0-1.0",
+  "source": "Synthesized by scripts/drums/make_808.py (BEEPBOOP)",
+  "pads": [
+    {
+      "name": "KICK",
+      "layers": [
+        [
+          "kick.wav"
+        ]
+      ],
+      "choke": 0
+    },
+    {
+      "name": "RIM",
+      "layers": [
+        [
+          "rim.wav"
+        ]
+      ],
+      "choke": 0
+    },
+    {
+      "name": "SNARE",
+      "layers": [
+        [
+          "snare.wav"
+        ]
+      ],
+      "choke": 0
+    },
+    {
+      "name": "CLAP",
+      "layers": [
+        [
+          "clap.wav"
+        ]
+      ],
+      "choke": 0
+    },
+    {
+      "name": "COWBELL",
+      "layers": [
+        [
+          "cowbell.wav"
+        ]
+      ],
+      "choke": 0
+    },
+    {
+      "name": "LO TOM",
+      "layers": [
+        [
+          "lo_tom.wav"
+        ]
+      ],
+      "choke": 0
+    },
+    {
+      "name": "CL HAT",
+      "layers": [
+        [
+          "cl_hat.wav"
+        ]
+      ],
+      "choke": 1
+    },
+    {
+      "name": "MID TOM",
+      "layers": [
+        [
+          "mid_tom.wav"
+        ]
+      ],
+      "choke": 0
+    },
+    {
+      "name": "MARACAS",
+      "layers": [
+        [
+          "maracas.wav"
+        ]
+      ],
+      "choke": 0
+    },
+    {
+      "name": "HI TOM",
+      "layers": [
+        [
+          "hi_tom.wav"
+        ]
+      ],
+      "choke": 0
+    },
+    {
+      "name": "OP HAT",
+      "layers": [
+        [
+          "op_hat.wav"
+        ]
+      ],
+      "choke": 1
+    },
+    {
+      "name": "CYMBAL",
+      "layers": [
+        [
+          "cymbal.wav"
+        ]
+      ],
+      "choke": 0
+    }
+  ]
+}
