@@ -1,3 +1,7 @@
+if (NOT OTTO_SKIA_GPU)
+  message(FATAL_ERROR "The GLFW UI renders with skia's OpenGL backend. Configure with -DOTTO_SKIA_GPU=ON (the default).")
+endif()
+
 # Generate gl3w files
 #include("${OTTO_EXTERNAL_DIR}/gl3w_gen.cmake")
 #gl3w_gen("${OTTO_BINARY_DIR}/external/")
