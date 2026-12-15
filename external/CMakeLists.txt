@@ -21,7 +21,9 @@ endif()
 
 # Download External Dependencies via CPM
 CPMAddPackage("gh:fmtlib/fmt#8.0.1")
-CPMAddPackage("gh:catchorg/Catch2@3.2.1")
+if (OTTO_BUILD_TESTS)
+  CPMAddPackage("gh:catchorg/Catch2@3.2.1")
+endif()
 CPMAddPackage("gh:Neargye/magic_enum@0.7.2")
 CPMAddPackage("gh:Naios/function2#4.1.0")
 CPMAddPackage("gh:gabime/spdlog@1.9.2") 
@@ -46,19 +48,6 @@ if (gamma_ADDED)
   add_library(gamma ${gamma_src})
   target_include_directories(gamma SYSTEM PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/include")
 endif()
-
-CPMAddPackage(
-  NAME nanobench
-  VERSION 4.0.0
-  GITHUB_REPOSITORY martinus/nanobench
-  DOWNLOAD_ONLY YES
-)
-
-if (nanobench_ADDED) 
-  add_library(nanobench INTERFACE)
-  target_include_directories(nanobench SYSTEM INTERFACE "${nanobench_SOURCE_DIR}/src/include")
-endif()
-
 
 CPMAddPackage(
   NAME concurrentqueue
