@@ -59,12 +59,14 @@ namespace otto {
     args
       .add_argument("-d", "--data-dir") //
       .help("Set the data directory")
-      .default_value(std::filesystem::path("./data"));
+      .default_value(std::filesystem::path("./data"))
+      .action([](const std::string& s) { return std::filesystem::path(s); });
 
     args
       .add_argument("-r", "--resources-dir") //
       .help("Set the location of resource files")
-      .default_value(std::filesystem::path("./resources"));
+      .default_value(std::filesystem::path("./resources"))
+      .action([](const std::string& s) { return std::filesystem::path(s); });
 
 #ifdef OTTO_BOARD_PARTS_CONTROLLER_EMULATOR
     args
