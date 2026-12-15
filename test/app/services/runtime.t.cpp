@@ -5,6 +5,27 @@
 using namespace otto;
 using namespace otto::services;
 
+TEST_CASE ("RuntimeController exit code and timed wait") {
+  RuntimeController rt;
+  REQUIRE_FALSE(rt.wait_for_stop_for(1ms));
+  REQUIRE(rt.should_run());
+  REQUIRE(rt.exit_code() == ExitCode::normal);
+
+  SECTION ("The first stop request sets the exit code") {
+    rt.request_stop(ExitCode::power_off);
+    rt.request_stop(ExitCode::normal);
+    REQUIRE(rt.wait_for_stop_for(1ms));
+    REQUIRE(rt.exit_code() == ExitCode::power_off);
+    REQUIRE(static_cast<int>(rt.exit_code()) == 10);
+  }
+
+  SECTION ("A plain stop keeps the normal exit code") {
+    rt.request_stop();
+    REQUIRE(rt.wait_for_stop_for(1ms));
+    REQUIRE(rt.exit_code() == ExitCode::normal);
+  }
+}
+
 // TEST_CASE ("RuntimeLock") {
 //  int iteration = 0;
 //  for (; iteration < 10000; iteration++) {

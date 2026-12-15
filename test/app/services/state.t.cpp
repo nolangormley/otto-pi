@@ -27,6 +27,16 @@ TEST_CASE ("StateManager") {
     REQUIRE(i2 == 2);
   }
 
+  SECTION ("write_if_changed writes only a changed state") {
+    REQUIRE(stateman.write_if_changed(stateman.dump()));
+    REQUIRE_FALSE(stateman.write_if_changed(stateman.dump()));
+    i1 = 5;
+    REQUIRE(stateman.write_if_changed(stateman.dump()));
+    i1 = 0;
+    stateman.read_from_file();
+    REQUIRE(i1 == 5);
+  }
+
   SECTION ("Ignore missing keys") {
     const auto input = json::object{
       {"Test",

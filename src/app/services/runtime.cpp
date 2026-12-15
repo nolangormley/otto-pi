@@ -5,9 +5,14 @@
 namespace otto::services {
 
   RuntimeController::RuntimeController() noexcept
-    : sig_wait_({SIGINT}, [this](int sig) {
-        LOGI("Got SIGINT, stopping...");
-        request_stop();
+    : sig_wait_({SIGINT, SIGTERM, SIGUSR1}, [this](int sig) {
+        if (sig == SIGUSR1) {
+          LOGI("Got SIGUSR1, saving and powering off...");
+          request_stop(ExitCode::power_off);
+        } else {
+          LOGI("Got {}, stopping...", sig == SIGTERM ? "SIGTERM" : "SIGINT");
+          request_stop();
+        }
       })
   {}
 
@@ -34,9 +39,22 @@ namespace otto::services {
     request_stop();
   }
 
-  void RuntimeController::request_stop(ExitCode) noexcept
+  bool RuntimeController::wait_for_stop_for(chrono::duration timeout) noexcept
   {
     std::unique_lock lock(mutex_);
+    cond_.wait_for(lock, timeout, [&] { return !should_run_; });
+    return !should_run_;
+  }
+
+  ExitCode RuntimeController::exit_code() const noexcept
+  {
+    return exit_code_;
+  }
+
+  void RuntimeController::request_stop(ExitCode ec) noexcept
+  {
+    std::unique_lock lock(mutex_);
+    if (should_run_) exit_code_ = ec;
     should_run_ = false;
     cond_.notify_all();
   }

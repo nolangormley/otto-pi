@@ -1,5 +1,7 @@
 #include "application.hpp"
 
+#include <unistd.h>
+
 #include <argparse/argparse.hpp>
 
 #include "lib/engines/synthdispatcher/synthdispatcher.hpp"
@@ -23,6 +25,7 @@
 #include "app/layers/key_encoder_layer.hpp"
 #include "app/layers/navigator.hpp"
 #include "app/layers/piano_key_layer.hpp"
+#include "app/layers/power_off.hpp"
 #include "app/services/audio.hpp"
 #include "app/services/config.hpp"
 #include "app/services/controller.hpp"
@@ -200,6 +203,8 @@ namespace otto {
     // No encoders fitted yet: PLUS / MINUS turn the selected encoder. Topmost layer, so it sees those keys first.
     KeyEncoderLayer key_encoders(confman, nav_km, layers, tape_keys, piano);
     layers.add_layer(key_encoders);
+    // SHIFT + MASTER held: save and power off. In front of the whole stack, so it sees the keys every layer gets.
+    PowerOffChord power_off(confman, rt, layers);
 
     // Drivers
     RtMidiDriver rt_midi_driver(audio.midi());
@@ -214,12 +219,17 @@ namespace otto {
       ui::Scope::push({res.data(), res.size()});
       stdr::copy(util::zip(res, res), data.output.begin());
     });
-    auto stop_input = controller.set_input_handler(layers);
+    auto stop_input = controller.set_input_handler(power_off);
     if (dev_console) dev_console->set_input_handler(&layers);
 
     auto stop_graphics = graphics.show([&](skia::Canvas& ctx) {
       key_encoders.tick();
+      power_off.tick();
       ledman.process(layers);
+      if (PowerOffChord::stage() != PowerOffStage::none) {
+        PowerOffChord::draw(ctx);
+        return;
+      }
       ctx.save();
       nav_km.nav().draw(ctx);
       ctx.restore();
@@ -232,12 +242,20 @@ namespace otto {
     });
 
     // Run
+    // The state is serialized on the logic thread, which owns it, and written here.
+    // Only a changed state is written, so an idle device does not wear the SD card.
+    auto save_state = [&] { stateman.write_if_changed(logic_thread.executor().block_on([&] { return stateman.dump(); })); };
+
     LOGI("Init done!");
-    rt.wait_for_stop();
+    // Autosave, so a power cut loses at most the last few seconds of sound edits
+    constexpr auto autosave_interval = 3s;
+    while (!rt.wait_for_stop_for(autosave_interval)) save_state();
+    const bool powering_off = rt.exit_code() == ExitCode::power_off;
+    if (powering_off) PowerOffChord::set_stage(PowerOffStage::saving);
     LOGI("Shutting down");
     if (dev_console) dev_console->set_input_handler(nullptr);
 
-    stateman.write_to_file();
+    save_state();
 
 
     if (args.get<bool>("--write-config")) {
@@ -249,15 +267,25 @@ namespace otto {
     // then let every thread run what is still queued, and only then let the engines go out of scope.
     // Without this, OTTO crashed on exit with heap corruption (seen with AddressSanitizer).
     stop_input.run_now();
-    stop_graphics.run_now();
     stop_audio.run_now();
     stop_midi.run_now();
+    if (powering_off) {
+      // Save the takes and the tape now rather than in their destructors, so the screen can say when it is safe
+      tape.takes->stop();
+      tape.storage->stop_saver();
+      ::sync();
+      PowerOffChord::set_stage(PowerOffStage::done);
+      LOGI("Saved. OK to switch off.");
+      // Let the graphics thread draw the message. The framebuffer keeps it after OTTO exits.
+      std::this_thread::sleep_for(300ms);
+    }
+    stop_graphics.run_now();
     for (int i = 0; i < 2; i++) {
       audio.executor().sync();
       logic_thread.executor().sync();
       graphics.executor().sync();
     }
-    return 0;
+    return static_cast<int>(rt.exit_code());
   }
 
 } // namespace otto
