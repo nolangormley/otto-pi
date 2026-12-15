@@ -176,9 +176,14 @@ namespace otto {
     nav_km.bind_nav_key(Key::master, master.screen);
 
     // Tape (4-track recorder). Lives outside the sound slots: the tape is not part of a sound.
-    auto tape = engines::tape::Tape::make(ctx["tape"], confman, static_cast<int>(audio.driver().sample_rate()),
+    auto tape = engines::tape::Tape::make(ctx["tape"], confman, confman, static_cast<int>(audio.driver().sample_rate()),
                                           data_dir / "tape");
     nav_km.bind_nav_key(Key::looper, tape.screen);
+    // TAKES (record screen): every recorded pass, with tempo and quantize
+    nav_km.bind_nav_key(Key::sampler, tape.takes_screen);
+    // Notes on their way to the synth go past the takes, so each take knows where its notes start
+    tape.takes->tap.target = &synth.audio->midi_handler();
+    midifx_eng.audio->set_target(&tape.takes->tap);
     // PLAY/RECORD work on every screen. Added after the navigator so it takes priority for its keys.
     engines::tape::TransportLayer tape_keys(tape, nav_km);
     layers.add_layer(tape_keys);
