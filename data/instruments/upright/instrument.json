@@ -1,0 +1,604 @@
+{
+ "name": "UPRIGHT",
+ "license": "CC0-1.0",
+ "source": "FreePats, Upright Piano KW (https://github.com/freepats/upright-piano-KW), mixed to mono by scripts/piano/make_upright.py",
+ "release": 0.6,
+ "regions": [
+  {
+   "file": "A0vL.wav",
+   "lokey": 21,
+   "hikey": 22,
+   "root": 21,
+   "lovel": 0,
+   "hivel": 80,
+   "loop_start": 244730,
+   "loop_end": 333808
+  },
+  {
+   "file": "C1vL.wav",
+   "lokey": 23,
+   "hikey": 25,
+   "root": 24,
+   "lovel": 0,
+   "hivel": 80,
+   "loop_start": 325127,
+   "loop_end": 471187
+  },
+  {
+   "file": "Ds1vL.wav",
+   "lokey": 26,
+   "hikey": 28,
+   "root": 27,
+   "lovel": 0,
+   "hivel": 80,
+   "loop_start": 412198,
+   "loop_end": 566248
+  },
+  {
+   "file": "Fs1vL.wav",
+   "lokey": 29,
+   "hikey": 31,
+   "root": 30,
+   "lovel": 0,
+   "hivel": 80,
+   "loop_start": 335793,
+   "loop_end": 486976
+  },
+  {
+   "file": "A1vL.wav",
+   "lokey": 32,
+   "hikey": 34,
+   "root": 33,
+   "lovel": 0,
+   "hivel": 80,
+   "loop_start": 348550,
+   "loop_end": 524031
+  },
+  {
+   "file": "C2vL.wav",
+   "lokey": 35,
+   "hikey": 37,
+   "root": 36,
+   "lovel": 0,
+   "hivel": 80,
+   "loop_start": 397535,
+   "loop_end": 510386
+  },
+  {
+   "file": "Ds2vL.wav",
+   "lokey": 38,
+   "hikey": 40,
+   "root": 39,
+   "lovel": 0,
+   "hivel": 80,
+   "loop_start": 425067,
+   "loop_end": 585179
+  },
+  {
+   "file": "Fs2vL.wav",
+   "lokey": 41,
+   "hikey": 43,
+   "root": 42,
+   "lovel": 0,
+   "hivel": 80,
+   "loop_start": 327987,
+   "loop_end": 438561
+  },
+  {
+   "file": "A2vL.wav",
+   "lokey": 44,
+   "hikey": 46,
+   "root": 45,
+   "lovel": 0,
+   "hivel": 80,
+   "loop_start": 240292,
+   "loop_end": 361157
+  },
+  {
+   "file": "C3vL.wav",
+   "lokey": 47,
+   "hikey": 49,
+   "root": 48,
+   "lovel": 0,
+   "hivel": 80,
+   "loop_start": 137735,
+   "loop_end": 212674
+  },
+  {
+   "file": "Ds3vL.wav",
+   "lokey": 50,
+   "hikey": 52,
+   "root": 51,
+   "lovel": 0,
+   "hivel": 80,
+   "loop_start": 188513,
+   "loop_end": 255624
+  },
+  {
+   "file": "Fs3vL.wav",
+   "lokey": 53,
+   "hikey": 55,
+   "root": 54,
+   "lovel": 0,
+   "hivel": 80,
+   "loop_start": 134294,
+   "loop_end": 213980
+  },
+  {
+   "file": "A3vL.wav",
+   "lokey": 56,
+   "hikey": 58,
+   "root": 57,
+   "lovel": 0,
+   "hivel": 80,
+   "loop_start": 173690,
+   "loop_end": 283676
+  },
+  {
+   "file": "C4vL.wav",
+   "lokey": 59,
+   "hikey": 61,
+   "root": 60,
+   "lovel": 0,
+   "hivel": 80,
+   "loop_start": 199374,
+   "loop_end": 354248
+  },
+  {
+   "file": "Ds4vL.wav",
+   "lokey": 62,
+   "hikey": 64,
+   "root": 63,
+   "lovel": 0,
+   "hivel": 80,
+   "loop_start": 111422,
+   "loop_end": 184757
+  },
+  {
+   "file": "Fs4vL.wav",
+   "lokey": 65,
+   "hikey": 67,
+   "root": 66,
+   "lovel": 0,
+   "hivel": 80,
+   "loop_start": 151730,
+   "loop_end": 255601
+  },
+  {
+   "file": "A4vL.wav",
+   "lokey": 68,
+   "hikey": 70,
+   "root": 69,
+   "lovel": 0,
+   "hivel": 80
+  },
+  {
+   "file": "C5vL.wav",
+   "lokey": 71,
+   "hikey": 73,
+   "root": 72,
+   "lovel": 0,
+   "hivel": 80
+  },
+  {
+   "file": "Ds5vL.wav",
+   "lokey": 74,
+   "hikey": 76,
+   "root": 75,
+   "lovel": 0,
+   "hivel": 80
+  },
+  {
+   "file": "Fs5vL.wav",
+   "lokey": 77,
+   "hikey": 79,
+   "root": 78,
+   "lovel": 0,
+   "hivel": 80
+  },
+  {
+   "file": "A5vL.wav",
+   "lokey": 80,
+   "hikey": 82,
+   "root": 81,
+   "lovel": 0,
+   "hivel": 80
+  },
+  {
+   "file": "C6vL.wav",
+   "lokey": 83,
+   "hikey": 85,
+   "root": 84,
+   "lovel": 0,
+   "hivel": 80
+  },
+  {
+   "file": "Ds6vL.wav",
+   "lokey": 86,
+   "hikey": 88,
+   "root": 87,
+   "lovel": 0,
+   "hivel": 80
+  },
+  {
+   "file": "Fs6vL.wav",
+   "lokey": 89,
+   "hikey": 91,
+   "root": 90,
+   "lovel": 0,
+   "hivel": 80
+  },
+  {
+   "file": "A6vL.wav",
+   "lokey": 92,
+   "hikey": 94,
+   "root": 93,
+   "lovel": 0,
+   "hivel": 80
+  },
+  {
+   "file": "C7vL.wav",
+   "lokey": 95,
+   "hikey": 97,
+   "root": 96,
+   "lovel": 0,
+   "hivel": 80
+  },
+  {
+   "file": "Ds7vL.wav",
+   "lokey": 98,
+   "hikey": 100,
+   "root": 99,
+   "lovel": 0,
+   "hivel": 80
+  },
+  {
+   "file": "Fs7vL.wav",
+   "lokey": 101,
+   "hikey": 103,
+   "root": 102,
+   "lovel": 0,
+   "hivel": 80
+  },
+  {
+   "file": "A7vL.wav",
+   "lokey": 104,
+   "hikey": 106,
+   "root": 105,
+   "lovel": 0,
+   "hivel": 80
+  },
+  {
+   "file": "C8vL.wav",
+   "lokey": 107,
+   "hikey": 108,
+   "root": 108,
+   "lovel": 0,
+   "hivel": 80
+  },
+  {
+   "file": "A0vH.wav",
+   "lokey": 21,
+   "hikey": 22,
+   "root": 21,
+   "lovel": 81,
+   "hivel": 127,
+   "loop_start": 226952,
+   "loop_end": 310216
+  },
+  {
+   "file": "B0vH.wav",
+   "lokey": 23,
+   "hikey": 23,
+   "root": 23,
+   "lovel": 81,
+   "hivel": 127,
+   "loop_start": 238766,
+   "loop_end": 332736
+  },
+  {
+   "file": "C1vH.wav",
+   "lokey": 24,
+   "hikey": 25,
+   "root": 24,
+   "lovel": 81,
+   "hivel": 127,
+   "loop_start": 306378,
+   "loop_end": 424657
+  },
+  {
+   "file": "Ds1vH.wav",
+   "lokey": 26,
+   "hikey": 28,
+   "root": 27,
+   "lovel": 81,
+   "hivel": 127,
+   "loop_start": 345735,
+   "loop_end": 461796
+  },
+  {
+   "file": "Fs1vH.wav",
+   "lokey": 29,
+   "hikey": 31,
+   "root": 30,
+   "lovel": 81,
+   "hivel": 127,
+   "loop_start": 240705,
+   "loop_end": 351556
+  },
+  {
+   "file": "A1vH.wav",
+   "lokey": 32,
+   "hikey": 33,
+   "root": 33,
+   "lovel": 81,
+   "hivel": 127,
+   "loop_start": 332232,
+   "loop_end": 442432
+  },
+  {
+   "file": "B1vH.wav",
+   "lokey": 34,
+   "hikey": 35,
+   "root": 35,
+   "lovel": 81,
+   "hivel": 127,
+   "loop_start": 256475,
+   "loop_end": 366932
+  },
+  {
+   "file": "C2vH.wav",
+   "lokey": 36,
+   "hikey": 37,
+   "root": 36,
+   "lovel": 81,
+   "hivel": 127,
+   "loop_start": 256636,
+   "loop_end": 376577
+  },
+  {
+   "file": "Ds2vH.wav",
+   "lokey": 38,
+   "hikey": 40,
+   "root": 39,
+   "lovel": 81,
+   "hivel": 127,
+   "loop_start": 288169,
+   "loop_end": 398441
+  },
+  {
+   "file": "Fs2vH.wav",
+   "lokey": 41,
+   "hikey": 45,
+   "root": 42,
+   "lovel": 81,
+   "hivel": 127,
+   "loop_start": 250236,
+   "loop_end": 393511
+  },
+  {
+   "file": "B2vH.wav",
+   "lokey": 46,
+   "hikey": 47,
+   "root": 47,
+   "lovel": 81,
+   "hivel": 127,
+   "loop_start": 238940,
+   "loop_end": 341297
+  },
+  {
+   "file": "C3vH.wav",
+   "lokey": 48,
+   "hikey": 49,
+   "root": 48,
+   "lovel": 81,
+   "hivel": 127,
+   "loop_start": 196763,
+   "loop_end": 307070
+  },
+  {
+   "file": "Ds3vH.wav",
+   "lokey": 50,
+   "hikey": 52,
+   "root": 51,
+   "lovel": 81,
+   "hivel": 127,
+   "loop_start": 162986,
+   "loop_end": 240314
+  },
+  {
+   "file": "Fs3vH.wav",
+   "lokey": 53,
+   "hikey": 55,
+   "root": 54,
+   "lovel": 81,
+   "hivel": 127,
+   "loop_start": 194343,
+   "loop_end": 265634
+  },
+  {
+   "file": "A3vH.wav",
+   "lokey": 56,
+   "hikey": 57,
+   "root": 57,
+   "lovel": 81,
+   "hivel": 127,
+   "loop_start": 120679,
+   "loop_end": 186801
+  },
+  {
+   "file": "B3vH.wav",
+   "lokey": 58,
+   "hikey": 61,
+   "root": 59,
+   "lovel": 81,
+   "hivel": 127,
+   "loop_start": 163021,
+   "loop_end": 227577
+  },
+  {
+   "file": "Ds4vH.wav",
+   "lokey": 62,
+   "hikey": 64,
+   "root": 63,
+   "lovel": 81,
+   "hivel": 127,
+   "loop_start": 151896,
+   "loop_end": 217597
+  },
+  {
+   "file": "Fs4vH.wav",
+   "lokey": 65,
+   "hikey": 67,
+   "root": 66,
+   "lovel": 81,
+   "hivel": 127,
+   "loop_start": 138527,
+   "loop_end": 185330
+  },
+  {
+   "file": "A4vH.wav",
+   "lokey": 68,
+   "hikey": 69,
+   "root": 69,
+   "lovel": 81,
+   "hivel": 127
+  },
+  {
+   "file": "B4vH.wav",
+   "lokey": 70,
+   "hikey": 71,
+   "root": 71,
+   "lovel": 81,
+   "hivel": 127
+  },
+  {
+   "file": "C5vH.wav",
+   "lokey": 72,
+   "hikey": 73,
+   "root": 72,
+   "lovel": 81,
+   "hivel": 127
+  },
+  {
+   "file": "Ds5vH.wav",
+   "lokey": 74,
+   "hikey": 76,
+   "root": 75,
+   "lovel": 81,
+   "hivel": 127
+  },
+  {
+   "file": "Fs5vH.wav",
+   "lokey": 77,
+   "hikey": 79,
+   "root": 78,
+   "lovel": 81,
+   "hivel": 127
+  },
+  {
+   "file": "A5vH.wav",
+   "lokey": 80,
+   "hikey": 81,
+   "root": 81,
+   "lovel": 81,
+   "hivel": 127
+  },
+  {
+   "file": "B5vH.wav",
+   "lokey": 82,
+   "hikey": 83,
+   "root": 83,
+   "lovel": 81,
+   "hivel": 127
+  },
+  {
+   "file": "C6vH.wav",
+   "lokey": 84,
+   "hikey": 85,
+   "root": 84,
+   "lovel": 81,
+   "hivel": 127
+  },
+  {
+   "file": "Ds6vH.wav",
+   "lokey": 86,
+   "hikey": 88,
+   "root": 87,
+   "lovel": 81,
+   "hivel": 127
+  },
+  {
+   "file": "Fs6vH.wav",
+   "lokey": 89,
+   "hikey": 91,
+   "root": 90,
+   "lovel": 81,
+   "hivel": 127
+  },
+  {
+   "file": "A6vH.wav",
+   "lokey": 92,
+   "hikey": 93,
+   "root": 93,
+   "lovel": 81,
+   "hivel": 127
+  },
+  {
+   "file": "B6vH.wav",
+   "lokey": 94,
+   "hikey": 95,
+   "root": 95,
+   "lovel": 81,
+   "hivel": 127
+  },
+  {
+   "file": "C7vH.wav",
+   "lokey": 96,
+   "hikey": 97,
+   "root": 96,
+   "lovel": 81,
+   "hivel": 127
+  },
+  {
+   "file": "Ds7vH.wav",
+   "lokey": 98,
+   "hikey": 100,
+   "root": 99,
+   "lovel": 81,
+   "hivel": 127
+  },
+  {
+   "file": "Fs7vH.wav",
+   "lokey": 101,
+   "hikey": 103,
+   "root": 102,
+   "lovel": 81,
+   "hivel": 127
+  },
+  {
+   "file": "A7vH.wav",
+   "lokey": 104,
+   "hikey": 105,
+   "root": 105,
+   "lovel": 81,
+   "hivel": 127
+  },
+  {
+   "file": "B7vH.wav",
+   "lokey": 106,
+   "hikey": 107,
+   "root": 107,
+   "lovel": 81,
+   "hivel": 127
+  },
+  {
+   "file": "C8vH.wav",
+   "lokey": 108,
+   "hikey": 108,
+   "root": 108,
+   "lovel": 81,
+   "hivel": 127
+  }
+ ]
+}

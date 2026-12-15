@@ -11,6 +11,7 @@
 #include "app/engines/midi-fx/arp/arp.hpp"
 #include "app/engines/slots/slots.hpp"
 #include "app/engines/synths/drums/drums.hpp"
+#include "app/engines/synths/piano/piano.hpp"
 #include "app/engines/synths/nuke/nuke.hpp"
 #include "app/engines/synths/ottofm/ottofm.hpp"
 #include "app/engines/tape/tape.hpp"
@@ -157,6 +158,7 @@ namespace otto {
     synth.logic->register_engine(std::move(engines::ottofm::factory));
     synth.logic->register_engine(std::move(engines::nuke::factory));
     synth.logic->register_engine(std::move(engines::drums::factory));
+    synth.logic->register_engine(std::move(engines::piano::factory));
 
     nav_km.bind_nav_key(Key::synth, synth.main_screen);
     nav_km.bind_nav_key(Key::envelope, synth.mod_screen);
