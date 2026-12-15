@@ -10,8 +10,15 @@
 #include "app/engines/master/master.hpp"
 #include "app/engines/midi-fx/arp/arp.hpp"
 #include "app/engines/slots/slots.hpp"
+#include "app/engines/synths/drums/drums.hpp"
+#include "app/engines/synths/piano/piano.hpp"
+#include "app/engines/synths/chiptune/chiptune.hpp"
+#include "app/engines/synths/granular/granular.hpp"
 #include "app/engines/synths/nuke/nuke.hpp"
+#include "app/engines/synths/organ/organ.hpp"
 #include "app/engines/synths/ottofm/ottofm.hpp"
+#include "app/engines/synths/wavetable/wavetable.hpp"
+#include "app/engines/synths/pluck/pluck.hpp"
 #include "app/engines/tape/tape.hpp"
 #include "app/layers/key_encoder_layer.hpp"
 #include "app/layers/navigator.hpp"
@@ -155,6 +162,13 @@ namespace otto {
     auto synth = otto::make_synthdispatcher(sound_slots.logic->managed_ctx());
     synth.logic->register_engine(std::move(engines::ottofm::factory));
     synth.logic->register_engine(std::move(engines::nuke::factory));
+    synth.logic->register_engine(std::move(engines::drums::factory));
+    synth.logic->register_engine(std::move(engines::piano::factory));
+    synth.logic->register_engine(std::move(engines::chiptune::factory));
+    synth.logic->register_engine(std::move(engines::wavetable::factory));
+    synth.logic->register_engine(std::move(engines::organ::factory));
+    synth.logic->register_engine(std::move(engines::pluck::factory));
+    synth.logic->register_engine(std::move(engines::granular::factory));
 
     nav_km.bind_nav_key(Key::synth, synth.main_screen);
     nav_km.bind_nav_key(Key::envelope, synth.mod_screen);
@@ -172,9 +186,14 @@ namespace otto {
     nav_km.bind_nav_key(Key::master, master.screen);
 
     // Tape (4-track recorder). Lives outside the sound slots: the tape is not part of a sound.
-    auto tape = engines::tape::Tape::make(ctx["tape"], confman, static_cast<int>(audio.driver().sample_rate()),
+    auto tape = engines::tape::Tape::make(ctx["tape"], confman, confman, static_cast<int>(audio.driver().sample_rate()),
                                           data_dir / "tape");
     nav_km.bind_nav_key(Key::looper, tape.screen);
+    // TAKES (record screen): every recorded pass, with tempo and quantize
+    nav_km.bind_nav_key(Key::sampler, tape.takes_screen);
+    // Notes on their way to the synth go past the takes, so each take knows where its notes start
+    tape.takes->tap.target = &synth.audio->midi_handler();
+    midifx_eng.audio->set_target(&tape.takes->tap);
     // PLAY/RECORD work on every screen. Added after the navigator so it takes priority for its keys.
     engines::tape::TransportLayer tape_keys(tape, nav_km);
     layers.add_layer(tape_keys);

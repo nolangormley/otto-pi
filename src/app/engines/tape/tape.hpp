@@ -27,6 +27,8 @@
 #include "app/layers.hpp"
 #include "app/services/config.hpp"
 
+#include "takes.hpp"
+
 namespace otto::engines::tape {
 
   constexpr int num_tracks = 4;
@@ -148,6 +150,9 @@ namespace otto::engines::tape {
     std::atomic<bool> loop_on = false;
     /// The armed track, published by audio for the transport keys
     std::atomic<int> armed = 0;
+    /// Play head and overdub/replace, published by audio for the takes (writing a take onto a track)
+    std::atomic<std::int64_t> position = 0;
+    std::atomic<bool> overdub = true;
 
   private:
     void saver_loop();
@@ -181,11 +186,14 @@ namespace otto::engines::tape {
 
   struct Tape {
     std::unique_ptr<TapeStorage> storage;
+    std::unique_ptr<Takes> takes;
     std::unique_ptr<ActionSender> sender;
     std::unique_ptr<ITapeAudio> audio;
     ScreenWithHandler screen;
+    /// The TAKES screen (record screen): the passes you recorded, with tempo and quantize
+    ScreenWithHandler takes_screen;
 
-    static Tape make(itc::Context& ctx, Conf conf, int sample_rate, const std::filesystem::path& dir);
+    static Tape make(itc::Context& ctx, Conf conf, TakesConf takes_conf, int sample_rate, const std::filesystem::path& dir);
   };
 
   /// Global tape keys, active on every screen:
@@ -221,7 +229,8 @@ namespace otto::engines::tape {
     std::atomic<bool> shift_ = false;
   };
 
-  std::unique_ptr<ITapeAudio> make_audio(itc::Context& ctx, TapeStorage& storage);
+  std::unique_ptr<ITapeAudio> make_audio(itc::Context& ctx, TapeStorage& storage, Takes& takes);
+  ScreenWithHandler make_takes_screen(Takes& takes);
   ScreenWithHandler make_screen(itc::Context& ctx, TapeStorage& storage, ActionSender& sender);
 
 } // namespace otto::engines::tape

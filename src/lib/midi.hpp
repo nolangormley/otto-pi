@@ -57,7 +57,8 @@ namespace otto::midi {
 
     fixed_point_ratio& operator=(float f) noexcept
     {
-      value = std::clamp(f, 0.f, 1.f) * divisor;
+      value = static_cast<Int>(std::clamp(f, 0.f, 1.f) * divisor);
+      return *this;
     }
 
     Int integral() const noexcept

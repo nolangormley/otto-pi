@@ -21,7 +21,9 @@ endif()
 
 # Download External Dependencies via CPM
 CPMAddPackage("gh:fmtlib/fmt#8.0.1")
-CPMAddPackage("gh:catchorg/Catch2@3.2.1")
+if (OTTO_BUILD_TESTS)
+  CPMAddPackage("gh:catchorg/Catch2@3.2.1")
+endif()
 CPMAddPackage("gh:Neargye/magic_enum@0.7.2")
 CPMAddPackage("gh:Naios/function2#4.1.0")
 CPMAddPackage("gh:gabime/spdlog@1.9.2") 
@@ -46,19 +48,6 @@ if (gamma_ADDED)
   add_library(gamma ${gamma_src})
   target_include_directories(gamma SYSTEM PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/include")
 endif()
-
-CPMAddPackage(
-  NAME nanobench
-  VERSION 4.0.0
-  GITHUB_REPOSITORY martinus/nanobench
-  DOWNLOAD_ONLY YES
-)
-
-if (nanobench_ADDED) 
-  add_library(nanobench INTERFACE)
-  target_include_directories(nanobench SYSTEM INTERFACE "${nanobench_SOURCE_DIR}/src/include")
-endif()
-
 
 CPMAddPackage(
   NAME concurrentqueue
@@ -119,9 +108,25 @@ else()
   )
 
   if (skia_ADDED)
+    # Upstream always built skia with is_debug=true, i.e. unoptimized and with
+    # debug asserts, even in Release builds. Only do that for Debug builds.
+    if (CMAKE_BUILD_TYPE STREQUAL "Debug")
+      set(skia_IS_DEBUG true)
+    else()
+      set(skia_IS_DEBUG false)
+    endif()
+    # GPU (OpenGL) backend: needed by the desktop GLFW UI. Boards that draw with
+    # skia's CPU raster backend (e.g. an SPI screen) can turn it off, which makes
+    # skia much smaller and faster to build.
+    if (OTTO_SKIA_GPU)
+      set(skia_GPU true)
+    else()
+      set(skia_GPU false)
+    endif()
+    message(STATUS "skia: is_debug=${skia_IS_DEBUG} gpu=${skia_GPU}")
     #set(skia_LIB_LOCATION "${skia_BINARY_DIR}/out/Static/libskia.a")
     set(skia_ARGS "\
-  is_debug=true \
+  is_debug=${skia_IS_DEBUG} \
   paragraph_gms_enabled=false \
   paragraph_tests_enabled=false \
   skia_enable_android_utils=false \
@@ -134,8 +139,8 @@ else()
   skia_enable_fontmgr_custom_embedded=true \
   skia_enable_fontmgr_custom_empty=true \
   skia_enable_fontmgr_fontconfig=true \
-  skia_enable_gpu=true \
-  skia_enable_gpu_debug_layers=true \
+  skia_enable_gpu=${skia_GPU} \
+  skia_enable_gpu_debug_layers=false \
   skia_enable_particles=false \
   skia_enable_pdf=false \
   skia_enable_skottie=false \
@@ -149,7 +154,7 @@ else()
   skia_use_expat=false \
   skia_use_fontconfig=true \
   skia_use_freetype=true \
-  skia_use_gl=true \
+  skia_use_gl=${skia_GPU} \
   skia_use_harfbuzz=false \
   skia_use_icu=false \
   skia_use_libgifcodec=false \
