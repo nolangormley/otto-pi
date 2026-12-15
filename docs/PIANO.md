@@ -23,6 +23,9 @@ works as with the synths.
 
 ## Screens
 
+![PIANO main screen](ui-screens/piano.png) ![SHAPE screen](ui-screens/piano_shape.png)
+
+
 | Key | Screen | Blue | Green | Yellow | Red |
 |---|---|---|---|---|---|
 | SYNTH | 88-key keyboard (lit by loudness) + scope | INSTR | HARDNESS | RELEASE (after the key is up) | TONE (OPEN = no filter, lower = darker) |

@@ -30,16 +30,16 @@ namespace otto::engines::piano {
     .make_voices_screen = make_instruments_screen,
   };
 
-  /// Seconds for a note to fade after its key is let go (to -60 dB is about 7x this)
+  /// Seconds for a note to fade out (to -60 dB) after its key is let go
   inline float release_seconds(float r) noexcept
   {
-    return 0.02f + 1.5f * r * r;
+    return 0.05f + 5.f * r * r;
   }
 
-  /// Extra fade time constant while a key is held, for DECAY settings below 1
+  /// Seconds for a held note to fade out (to -60 dB) at DECAY settings below 1, on top of its natural decay
   inline float decay_seconds(float d) noexcept
   {
-    return 0.05f + 4.f * d * d;
+    return 0.3f + 20.f * d * d;
   }
 
   /// Low-pass corner for a TONE setting, or 0 for open

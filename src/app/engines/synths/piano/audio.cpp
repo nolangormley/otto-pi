@@ -82,7 +82,7 @@ namespace otto::engines::piano {
     {
       const float hz = tone_hz(s.tone);
       lp_coef_ = hz <= 0 ? 1.f : 1.f - std::exp(-2.f * std::numbers::pi_v<float> * hz / sample_rate_);
-      volume_ = s.volume * s.volume * 1.4f;
+      volume_ = s.volume * s.volume * 0.8f;
       held_mul_ = s.decay >= 0.995f ? 1.f : env_mul_for(decay_seconds(s.decay));
       release_mul_ = env_mul_for(release_seconds(s.release));
       // Keys held: follow DECAY changes. Pedal let go: release the notes whose keys are up.
@@ -195,9 +195,10 @@ namespace otto::engines::piano {
       Audio& audio;
     };
 
+    /// Per-sample multiplier that fades to -60 dB in `seconds`
     [[nodiscard]] float env_mul_for(float seconds) const noexcept
     {
-      return std::exp(-1.f / (seconds * sample_rate_));
+      return std::exp(-6.9f / (seconds * sample_rate_));
     }
 
     void release(Voice& v) noexcept
@@ -211,7 +212,7 @@ namespace otto::engines::piano {
       // ~10 ms: quick, but not a click
       v.releasing = true;
       v.key_down = false;
-      v.env_mul = env_mul_for(0.01f);
+      v.env_mul = env_mul_for(0.06f);
       v.note = -1;
     }
 

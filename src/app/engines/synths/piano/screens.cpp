@@ -212,11 +212,11 @@ namespace otto::engines::piano {
       ui::grid(ctx, box, 312.f / 12, 26);
       const auto r = box.makeInset(8, 10);
       const float split = r.x() + r.width() * 0.6f;
-      // Seconds across the held part: about 6 s, the length of a mid-range piano note
-      constexpr float held_span = 6.f;
+      // Seconds across the held part (a mid-range piano note rings for about 6 s)
+      constexpr float held_span = 3.f;
       constexpr float natural_tau = 2.5f;
-      const float tau = s.decay >= 0.995f ? natural_tau : 1.f / (1.f / natural_tau + 1.f / decay_seconds(s.decay));
-      const float rel_span = 1.5f;
+      const float tau = s.decay >= 0.995f ? natural_tau : 1.f / (1.f / natural_tau + 6.9f / decay_seconds(s.decay));
+      const float rel_span = 2.f;
       auto y_of = [&](float level) { return r.bottom() - level * r.height(); };
       skia::Path path;
       path.moveTo(r.x(), r.bottom());
@@ -228,10 +228,12 @@ namespace otto::engines::piano {
         path.lineTo(r.x() + 2 + (split - r.x() - 2) * static_cast<float>(i) / 40.f, y_of(level));
       }
       const float held_end = level;
-      const float rtau = release_seconds(s.release);
+      const float rtau = release_seconds(s.release) / 6.9f;
       for (int i = 1; i <= 30; i++) {
         const float t = rel_span * static_cast<float>(i) / 30.f;
-        path.lineTo(split + (r.right() - split) * static_cast<float>(i) / 30.f, y_of(held_end * std::exp(-t / rtau)));
+        // With the pedal down, letting go of the key changes nothing: the note keeps its held decay
+        const float l = held_end * std::exp(-t / (s.sustain ? tau : rtau));
+        path.lineTo(split + (r.right() - split) * static_cast<float>(i) / 30.f, y_of(l));
       }
       ui::glow(ctx, path, ui::col::green);
       skia::Paint dash;
@@ -240,14 +242,14 @@ namespace otto::engines::piano {
       ctx.drawLine(split, r.y(), split, r.bottom(), dash);
       ui::label(ctx, s.sustain ? "PEDAL HOLDS" : "KEY UP", {split + 4, r.y()}, s.sustain ? ui::col::yellow : ui::col::dim,
                 7);
-      ui::label(ctx, "KEY DOWN", {r.x() + 4, r.y()}, ui::col::dim, 7);
+      ui::label(ctx, "KEY DOWN", {(r.x() + split) / 2, r.y()}, ui::col::dim, 7, anchors::top_center);
 
       const auto [dec, dec_unit] = ui::fmt_time(decay_seconds(s.decay));
       const auto st = s.transpose == 0 ? std::string("0") : fmt::format("{:+}", static_cast<int>(s.transpose));
       ui::readouts(ctx, 173,
                    {{{pct(s.volume), "%", s.volume, "VOLUME"},
                      {s.decay >= 0.995f ? std::string("NAT") : dec, s.decay >= 0.995f ? "" : dec_unit, s.decay, "DECAY"},
-                     {s.sustain ? "ON" : "OFF", "", s.sustain ? 1.f : 0.f, "SUSTAIN"},
+                     {s.sustain ? "ON" : "OFF", "", s.sustain ? 1.f : 0.f, "PEDAL"},
                      {st, "ST", (static_cast<float>(s.transpose) + 24.f) / 48.f, "TRANSPOSE", true}}});
       ui::footer(ctx, {"VOLUME", "DECAY", "PEDAL", "TRANSPOSE"});
     }
