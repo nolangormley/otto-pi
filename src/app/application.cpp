@@ -17,6 +17,7 @@
 #include "app/engines/synths/organ/organ.hpp"
 #include "app/engines/synths/ottofm/ottofm.hpp"
 #include "app/engines/synths/wavetable/wavetable.hpp"
+#include "app/engines/synths/pluck/pluck.hpp"
 #include "app/engines/tape/tape.hpp"
 #include "app/layers/key_encoder_layer.hpp"
 #include "app/layers/navigator.hpp"
@@ -165,6 +166,7 @@ namespace otto {
     synth.logic->register_engine(std::move(engines::chiptune::factory));
     synth.logic->register_engine(std::move(engines::wavetable::factory));
     synth.logic->register_engine(std::move(engines::organ::factory));
+    synth.logic->register_engine(std::move(engines::pluck::factory));
 
     nav_km.bind_nav_key(Key::synth, synth.main_screen);
     nav_km.bind_nav_key(Key::envelope, synth.mod_screen);
