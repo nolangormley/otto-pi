@@ -181,7 +181,7 @@ namespace otto::drivers {
       auto send_encoder = [&](Encoder e, int n) {
         if (press || repeat) {
           LOGD("evdev: key {} -> encoder {} {:+}", code, util::enum_name(e), n);
-          handle(EncoderEvent{{e, n}});
+          handle(EncoderEvent{{e, n, true}});
         }
       };
 

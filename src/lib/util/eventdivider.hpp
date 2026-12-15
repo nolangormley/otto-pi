@@ -21,7 +21,7 @@ namespace otto::util {
     }
     int operator()(EncoderEvent& e)
     {
-      if (e.from_keys) return (e.steps > 0) - (e.steps < 0);
+      if (e.whole_steps) return (e.steps > 0) - (e.steps < 0);
       return operator()(e.steps);
     }
 
@@ -36,7 +36,7 @@ namespace otto::util {
 
     int operator()(EncoderEvent& e)
     {
-      if (e.from_keys) return (e.steps > 0) - (e.steps < 0);
+      if (e.whole_steps) return (e.steps > 0) - (e.steps < 0);
       auto steps = e.steps;
       auto now = e.timestamp;
       if (now - last_time > timeout) count = 0; // NOLINT

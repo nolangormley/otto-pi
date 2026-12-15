@@ -167,9 +167,9 @@ namespace otto {
   struct UntimedEncoderEvent {
     Encoder encoder = {};
     int steps = 0;
-    /// Sent by KeyEncoderLayer (PLUS / MINUS) rather than a real encoder: one press is one whole step,
-    /// so event dividers (made for fine encoder detents) pass it straight through.
-    bool from_keys = false;
+    /// Each step is one whole detent: PLUS / MINUS from KeyEncoderLayer, or a knob read through evdev
+    /// (QMK sends one key tap per detent). Event dividers, made for fine encoder steps, pass it straight through.
+    bool whole_steps = false;
     auto operator<=>(const UntimedEncoderEvent&) const = default;
   };
 
