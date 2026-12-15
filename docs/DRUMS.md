@@ -31,6 +31,23 @@ first half of the map. On the BEEPBOOP keys the bottom row runs B C D E F G A B 
 
 The closed hat and pedal hat cut off a ringing open hat (choke group), like a real hi-hat.
 
+## Rolls: hold pads to repeat them
+
+Turn the **ARP** on (**SHIFT + ARP**). While it's on, holding pads repeats them at the tempo, and holding
+several cycles through them (STYLE picks the order; CHORD hits them all together, RANDOM shuffles).
+The first hit plays the moment you press, and the roll stops when you let go.
+
+| ARP encoder | Page A | Page B |
+|---|---|---|
+| Blue | STYLE | STYLE |
+| Green | OCTAVE | OCTAVE |
+| Yellow | TEMPO (40-300 BPM, quarter notes) | TEMPO |
+| Red | RATE: 1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32 | LENGTH (gate, for synths) |
+
+Hold PLUS / MINUS to change the tempo faster. Page B is FN + the PAGE B key. The ARP setting is part of the
+sound slot, so a drum slot can roll while a synth slot doesn't. The rolled hits use the velocity of the last
+key pressed. Octave modes like +1 add a copy an octave up, which on drums is the same pad again (a flam).
+
 ## Screens
 
 | Key | Screen | Blue | Green | Yellow | Red |
