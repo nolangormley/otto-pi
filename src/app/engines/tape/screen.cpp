@@ -290,19 +290,24 @@ namespace otto::engines::tape {
 
   // FACTORY //
 
-  Tape Tape::make(itc::Context& ctx, Conf conf, int sample_rate, const std::filesystem::path& dir)
+  Tape Tape::make(itc::Context& ctx, Conf conf, TakesConf takes_conf, int sample_rate, const std::filesystem::path& dir)
   {
     auto storage = std::make_unique<TapeStorage>(conf, sample_rate, dir);
     storage->load();
     storage->start_saver();
+    auto takes = std::make_unique<Takes>(takes_conf, sample_rate, dir / "takes", *storage);
+    takes->start();
     auto sender = std::make_unique<ActionSender>(ctx);
-    auto audio = make_audio(ctx, *storage);
+    auto audio = make_audio(ctx, *storage, *takes);
     auto screen = make_screen(ctx, *storage, *sender);
+    auto takes_screen = make_takes_screen(*takes);
     return {
       .storage = std::move(storage),
+      .takes = std::move(takes),
       .sender = std::move(sender),
       .audio = std::move(audio),
       .screen = std::move(screen),
+      .takes_screen = std::move(takes_screen),
     };
   }
 

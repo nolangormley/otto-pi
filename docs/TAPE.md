@@ -4,7 +4,9 @@ The tape records what OTTO's synth plays onto 4 mono tracks and plays them back 
 It doubles as a looper: set a loop, then keep overdubbing passes onto it.
 
 Status: MVP (record, overdub/replace, play, stop, move the play head, loop, per-track level, tape screen,
-autosave/load). Varispeed, reverse, scrubbing, cut/paste and bouncing come later.
+autosave/load), plus **takes**: every recorded pass is kept on its own, and the TAKES screen (SAMPLER key) lets
+you play it, change its tempo, quantize it and send it back to a track. See [TAKES.md](TAKES.md).
+Varispeed, reverse, scrubbing, cut/paste and bouncing come later.
 
 ## Controls
 
@@ -17,6 +19,7 @@ autosave/load). Varispeed, reverse, scrubbing, cut/paste and bouncing come later
 | RECORD | punch in / out on the armed track. Starts playback when stopped. |
 | SHIFT + RECORD | erase the armed track (only while stopped) |
 | LOOPER | open the tape screen |
+| SAMPLER | open the TAKES screen (record screen, see [TAKES.md](TAKES.md)) |
 
 PLAY lights green while the tape runs, RECORD lights red while recording.
 
@@ -53,7 +56,7 @@ Desktop emulator keys: `p` play, `o` record, `l` looper, `shift` shift, `q a w s
 - **Everything lives in RAM.** 4 tracks x 6 minutes x 48 kHz x 16 bit = 138 MB, allocated with
   `calloc` so pages are only committed once used (unless the process is `mlockall`ed, in which case
   all of it is resident; still fine within the Pi 2B's 921 MB). Playback never touches the SD card.
-- **Signal path:** synth -> tape -> master volume. While recording, the synth output is written into
+- **Signal path:** synth -> tape (+ take capture, audition and click) -> master volume. While recording, the synth output is written into
   the armed track (added to it in overdub mode, replacing it in replace mode; in replace mode that
   track's old audio is muted while it is overwritten). The 4 tracks, times their levels, are added to
   the live synth.

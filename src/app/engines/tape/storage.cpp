@@ -11,10 +11,11 @@
 #include "lib/logging.hpp"
 
 #include "tape.hpp"
+#include "wav.hpp"
 
 namespace otto::engines::tape {
 
-  namespace {
+  namespace wav {
     template<typename T>
     void put(std::vector<std::uint8_t>& out, T v)
     {
@@ -83,6 +84,11 @@ namespace otto::engines::tape {
       }
       return true;
     }
+
+  } // namespace wav
+
+  namespace {
+    using namespace wav;
 
     std::uint32_t read_u32(const std::uint8_t* p)
     {

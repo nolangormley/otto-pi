@@ -13,8 +13,13 @@ namespace otto::engines::tape {
                        itc::Consumer<TapeState>,
                        itc::Producer<TapeAudioState>,
                        itc::Receiver<action::Type> {
-    Audio(itc::Context& ctx, TapeStorage& storage)
-      : Consumer(ctx), Producer(ctx), Receiver(ctx), storage_(storage), length_(static_cast<std::int64_t>(storage.length()))
+    Audio(itc::Context& ctx, TapeStorage& storage, Takes& takes)
+      : Consumer(ctx),
+        Producer(ctx),
+        Receiver(ctx),
+        storage_(storage),
+        takes_(takes),
+        length_(static_cast<std::int64_t>(storage.length()))
     {
       loop_in_ = storage_.loop_in;
       loop_out_ = storage_.loop_out;
@@ -84,6 +89,12 @@ namespace otto::engines::tape {
       const auto& st = Consumer::state();
       const int arm = armed();
       std::array<float, num_tracks> peaks = {};
+      // Bar lines (for the click and the takes' quantize grid) count from the loop start when looping
+      const std::int64_t grid_origin = loop_on_ ? loop_in_ : 0;
+      const std::int64_t start_pos = position_;
+      const bool capturing = wind_ == 0 && transport_ == Transport::recording && !storage_.clearing[arm];
+      // Keep a clean copy of what is recorded as a take (before the tape adds its tracks)
+      takes_.capture({io.data(), io.size()}, capturing, arm, position_, grid_origin);
 
       if (wind_ != 0) {
         // Winding: the tape is silent, the head just moves
@@ -139,8 +150,14 @@ namespace otto::engines::tape {
         }
       }
 
+      // Audition and click go to the output only: they are never recorded
+      takes_.mix({io.data(), io.size()}, wind_ == 0 && transport_ != Transport::stopped,
+                 transport_ == Transport::recording, start_pos, grid_origin);
+
       storage_.transport = transport_;
       storage_.armed = arm;
+      storage_.position = position_;
+      storage_.overdub = st.overdub;
       // For the status bar on every screen
       ui::status().tape_transport.store(static_cast<int>(transport_), std::memory_order_relaxed);
       ui::status().tape_seconds.store(static_cast<float>(position_) / static_cast<float>(storage_.sample_rate()),
@@ -179,6 +196,7 @@ namespace otto::engines::tape {
     }
 
     TapeStorage& storage_;
+    Takes& takes_;
     const std::int64_t length_;
     Transport transport_ = Transport::stopped;
     std::int64_t position_ = 0;
@@ -189,9 +207,9 @@ namespace otto::engines::tape {
     float wind_ = 0;
   };
 
-  std::unique_ptr<ITapeAudio> make_audio(itc::Context& ctx, TapeStorage& storage)
+  std::unique_ptr<ITapeAudio> make_audio(itc::Context& ctx, TapeStorage& storage, Takes& takes)
   {
-    return std::make_unique<Audio>(ctx, storage);
+    return std::make_unique<Audio>(ctx, storage, takes);
   }
 
 } // namespace otto::engines::tape
