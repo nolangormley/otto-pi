@@ -382,6 +382,31 @@ namespace otto::ui {
     return s;
   }
 
+  int battery_percent(int pack_mv) noexcept
+  {
+    // Typical 18650 rest voltage per cell against charge, for a 2S pack
+    constexpr std::array<std::pair<int, int>, 9> curve = {{
+      {3200, 0}, {3500, 5}, {3600, 12}, {3700, 35}, {3750, 50}, {3800, 60}, {3900, 75}, {4000, 87}, {4150, 100},
+    }};
+    const int cell = pack_mv / 2;
+    if (cell <= curve.front().first) return 0;
+    for (std::size_t i = 1; i < curve.size(); i++) {
+      const auto [v1, p1] = curve[i];
+      if (cell < v1) {
+        const auto [v0, p0] = curve[i - 1];
+        return p0 + (p1 - p0) * (cell - v0) / (v1 - v0);
+      }
+    }
+    return 100;
+  }
+
+  skia::Color battery_color(int percent) noexcept
+  {
+    if (percent < 10) return col::red;
+    if (percent < 30) return col::amber;
+    return col::green;
+  }
+
   int key_focus() noexcept
   {
     if (!KeyEncoderLayer::active()) return -1;
@@ -422,6 +447,16 @@ namespace otto::ui {
         char s[2] = {h.pages[i], 0};
         label(ctx, s, {r.centerX(), r.centerY() + 0.5f}, on ? col::bg : col::dim, 9, anchors::center);
       }
+    }
+
+    // Battery: outline with a fill for the charge, between the page tabs and the tape status
+    if (const int mv = status().battery_mv.load(std::memory_order_relaxed); mv > 0) {
+      const int pct = battery_percent(mv);
+      const auto c = battery_color(pct);
+      const auto body = skia::Rect::MakeXYWH(242, 6.5f, 14, 9);
+      ctx.drawRect(body.makeInset(0.5f, 0.5f), paints::stroke(c, 1));
+      ctx.drawRect(skia::Rect::MakeXYWH(256, 9, 1.5f, 4), paints::fill(c));
+      ctx.drawRect(skia::Rect::MakeXYWH(244, 8.5f, 10.f * static_cast<float>(pct) / 100.f, 5), paints::fill(c));
     }
 
     // Tape transport + time

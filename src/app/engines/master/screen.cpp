@@ -71,6 +71,12 @@ namespace otto::engines::master {
       ui::Scope::draw(ctx, scope_box.makeInset(2, 6));
       ui::label(ctx, "OUT", {scope_box.x() + 6, scope_box.y() + 5}, ui::col::dim, 8);
 
+      if (const int mv = ui::status().battery_mv.load(std::memory_order_relaxed); mv > 0) {
+        const int pct = ui::battery_percent(mv);
+        ui::label(ctx, fmt::format("BATTERY {:.2f} V  {}%", static_cast<float>(mv) / 1000.f, pct),
+                  {scope_box.centerX(), scope_box.bottom() + 4}, ui::battery_color(pct), 9, anchors::top_center);
+      }
+
       ui::footer(ctx, {"VOLUME", "", "", ""});
     }
   };
