@@ -2,6 +2,8 @@
 
 #include <unistd.h>
 
+#include <fstream>
+
 #include <argparse/argparse.hpp>
 
 #include "lib/engines/synthdispatcher/synthdispatcher.hpp"
@@ -250,10 +252,21 @@ namespace otto {
     // Only a changed state is written, so an idle device does not wear the SD card.
     auto save_state = [&] { stateman.write_if_changed(logic_thread.executor().block_on([&] { return stateman.dump(); })); };
 
+    // Pack voltage from beepboop-keys (the Pico's battery sense), for the status bar. Stays 0 without it.
+    auto read_battery = [] {
+      std::ifstream f("/run/beepboop/battery");
+      int mv = 0;
+      if (f >> mv) ui::status().battery_mv.store(mv, std::memory_order_relaxed);
+    };
+
     LOGI("Init done!");
+    read_battery();
     // Autosave, so a power cut loses at most the last few seconds of sound edits
     constexpr auto autosave_interval = 3s;
-    while (!rt.wait_for_stop_for(autosave_interval)) save_state();
+    while (!rt.wait_for_stop_for(autosave_interval)) {
+      save_state();
+      read_battery();
+    }
     const bool powering_off = rt.exit_code() == ExitCode::power_off;
     if (powering_off) PowerOffChord::set_stage(PowerOffStage::saving);
     LOGI("Shutting down");

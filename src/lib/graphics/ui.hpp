@@ -136,8 +136,15 @@ namespace otto::ui {
     /// 0 stopped, 1 playing, 2 recording
     std::atomic<int> tape_transport = 0;
     std::atomic<float> tape_seconds = 0;
+    /// Battery pack voltage in millivolts, 0 when unknown (no battery sense)
+    std::atomic<int> battery_mv = 0;
   };
   Status& status() noexcept;
+
+  /// Charge estimate of BEEPBOOP's 2S Li-ion pack from its voltage at rest, 0..100
+  int battery_percent(int pack_mv) noexcept;
+  /// Colour for a charge level: green, amber under 30 %, red under 10 %
+  skia::Color battery_color(int percent) noexcept;
 
   /// Encoder that PLUS / MINUS turn when the keys stand in for encoders, -1 when they don't
   int key_focus() noexcept;
