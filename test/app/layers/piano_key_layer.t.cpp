@@ -102,4 +102,29 @@ TEST_CASE ("PianoKeyLayer") {
     REQUIRE(midi_handler.events == Events{midi::NoteOn{.note = 47, .velocity = 0x40, .channel = 0},
                                           midi::NoteOff{.note = 47, .velocity = 0x00, .channel = 0}});
   }
+
+  SECTION ("Chromatic layout (BEEPBOOP): seq0..seq15 = C3..D#4, channel keys silent") {
+    PianoKeyLayer chroma = {midi_driver.controller(), PianoLayout::chromatic};
+    Events expected;
+    for (int i = 0; i < 16; i++) {
+      chroma.handle(KeyPress{*seq_key(i)});
+      expected.push_back(midi::NoteOn{.note = static_cast<std::uint8_t>(48 + i), .velocity = 0x40, .channel = 0});
+    }
+    chroma.handle(KeyPress{Key::channel0});
+    chroma.handle(KeyPress{Key::channel9});
+    chroma.handle(KeyRelease{Key::seq1});
+    expected.push_back(midi::NoteOff{.note = 49, .velocity = 0x00, .channel = 0});
+    midi_driver.process_events();
+    REQUIRE(midi_handler.events == expected);
+    REQUIRE_FALSE(chroma.key_mask()[Key::channel0]);
+    REQUIRE(chroma.key_mask()[Key::seq15]);
+  }
+
+  SECTION ("Chromatic layout octave up") {
+    PianoKeyLayer chroma = {midi_driver.controller(), PianoLayout::chromatic};
+    chroma.handle(KeyPress{Key::plus});
+    chroma.handle(KeyPress{Key::seq0});
+    midi_driver.process_events();
+    REQUIRE(midi_handler.events == Events{midi::NoteOn{.note = 60, .velocity = 0x40, .channel = 0}});
+  }
 }
