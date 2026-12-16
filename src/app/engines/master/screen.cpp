@@ -5,6 +5,7 @@
 #include <fmt/format.h>
 
 #include "lib/graphics/ui.hpp"
+#include "lib/util/gpio_line.hpp"
 #include "lib/widget.hpp"
 
 #include "app/domains/logic.hpp"
@@ -48,7 +49,13 @@ namespace otto::engines::master {
 
       void reduce(EncoderEvent e, MasterState& state) noexcept override
       {
-        state.volume += util::narrow(e.steps) * 0.01f;
+        switch (e.encoder) {
+          case Encoder::blue: state.volume += util::narrow(e.steps) * 0.01f; break;
+          case Encoder::green:
+            if (e.steps != 0) state.speaker = e.steps > 0;
+            break;
+          default: break;
+        }
       }
     };
 
@@ -64,6 +71,10 @@ namespace otto::engines::master {
                    {.height = 24, .width = 12, .thickness = 2.8f, .color = ui::col::blue}, anchors::center);
       ui::label(ctx, "VOLUME", {92, 186}, ui::col::dim, 9, anchors::top_center);
 
+      const bool speaker = state().speaker;
+      ui::label(ctx, speaker ? "SPEAKER ON" : "SPEAKER OFF", {92, 202}, speaker ? ui::col::green : ui::col::red, 10,
+                anchors::top_center);
+
       // Output
       const auto scope_box = skia::Rect::MakeXYWH(180, 34, 136, 150);
       ui::panel(ctx, scope_box);
@@ -71,25 +82,30 @@ namespace otto::engines::master {
       ui::Scope::draw(ctx, scope_box.makeInset(2, 6));
       ui::label(ctx, "OUT", {scope_box.x() + 6, scope_box.y() + 5}, ui::col::dim, 8);
 
-      ui::footer(ctx, {"VOLUME", "", "", ""});
+      ui::footer(ctx, {"VOLUME", "SPEAKER", "", ""});
     }
   };
 
   struct Logic final : ILogic, itc::Producer<MasterState> {
-    Logic(itc::Context& ctx, drivers::IAudioMixer& mixer) : Producer(ctx), mixer_(mixer) {}
+    Logic(itc::Context& ctx, drivers::IAudioMixer& mixer, const SpeakerConf& conf) : Producer(ctx), mixer_(mixer)
+    {
+      if (conf.line >= 0) speaker_switch_ = util::GpioLine(conf.gpio_chip, conf.line);
+    }
 
     void on_state_change(const MasterState& state) noexcept override
     {
       mixer_.set_volume(state.volume);
+      speaker_switch_.pull_low(!state.speaker);
     }
 
     drivers::IAudioMixer& mixer_;
+    util::GpioLine speaker_switch_;
   };
 
-  Master Master::make(itc::Context& ctx, drivers::IAudioMixer& mixer)
+  Master Master::make(itc::Context& ctx, drivers::IAudioMixer& mixer, SpeakerConf speaker_conf)
   {
     return {
-      .logic = std::make_unique<Logic>(ctx, mixer),
+      .logic = std::make_unique<Logic>(ctx, mixer, speaker_conf),
       .screen =
         {
           std::make_unique<MasterScreen>(ctx),

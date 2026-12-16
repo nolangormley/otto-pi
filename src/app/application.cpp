@@ -182,7 +182,7 @@ namespace otto {
     nav_km.bind_nav_key(Key::arp, midifx_eng.screen);
 
     // Master
-    auto master = engines::master::Master::make(ctx["master"], audio.driver().mixer());
+    auto master = engines::master::Master::make(ctx["master"], audio.driver().mixer(), confman);
     nav_km.bind_nav_key(Key::master, master.screen);
 
     // Tape (4-track recorder). Lives outside the sound slots: the tape is not part of a sound.
