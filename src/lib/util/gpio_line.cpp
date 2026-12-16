@@ -29,7 +29,7 @@ namespace otto::util {
         cfg.attrs[0].attr.values = 0;
         cfg.attrs[0].mask = 1;
       } else {
-        cfg.flags = GPIO_V2_LINE_FLAG_INPUT;
+        cfg.flags = GPIO_V2_LINE_FLAG_INPUT | GPIO_V2_LINE_FLAG_BIAS_DISABLED;
       }
       return cfg;
     }
